@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useAuth } from "@/lib/auth/auth-context";
 import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/forecast-lab")({
       "Forecast Lab — AQUIFER PULSE",
       "Compare the supplied groundwater forecasting models, prediction intervals, and held-out evaluation metrics.",
     ),
+  validateSearch: stationParam,
   component: ForecastLab,
 });
 
@@ -63,10 +65,14 @@ const MODEL_COLORS: Record<ModelId, string> = {
 function ForecastLab() {
   const { preferences } = usePreferences();
   const { status } = useAuth();
-  const [regionChoice, setRegionId] = useState<string | null>(null);
   const [modelChoice, setModelId] = useState<ModelId | null>(null);
   const [horizonChoice, setHorizon] = useState<number | null>(null);
-  const regionId = regionChoice ?? preferences.defaultStation;
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const modelId: ModelId = modelChoice ?? preferences.defaultModel;
   const horizon = horizonChoice ?? preferences.defaultHorizon;
   const [save, setSave] = useState<{

@@ -214,8 +214,29 @@ function TopbarAccount({ onSettings }: { onSettings: () => void }) {
   );
 }
 
+/** A UI toggle remembered in this browser. Read after mount so server and client markup match. */
+function useStoredFlag(key: string) {
+  const [value, setValue] = useState(false);
+  useEffect(() => {
+    try {
+      setValue(window.localStorage.getItem(key) === "true");
+    } catch {
+      // Storage can be blocked; the default still works.
+    }
+  }, [key]);
+  const update = (next: boolean) => {
+    setValue(next);
+    try {
+      window.localStorage.setItem(key, String(next));
+    } catch {
+      // Not remembered, but the toggle still applies.
+    }
+  };
+  return [value, update] as const;
+}
+
 function DashboardShell({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useStoredFlag("aquifer-pulse.sidebar-collapsed");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { preferences } = usePreferences();
@@ -237,7 +258,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="sidebar-collapse"
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={() => setCollapsed(!collapsed)}
             aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
             title={collapsed ? "Expand navigation" : "Collapse navigation"}
           >
@@ -291,7 +312,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
             </p>
           </div>
           <div className="topbar-actions">
-            <GlobalSearch />
+            <GlobalSearch onSettings={() => setSettingsOpen(true)} />
             <Badge variant="outline" className="topbar-status">
               <span className="status-dot" /> Demo data
             </Badge>

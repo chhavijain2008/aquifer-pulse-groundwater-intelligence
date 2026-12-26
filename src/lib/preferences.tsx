@@ -72,11 +72,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // Read after mount so server and first client render match.
   useEffect(() => setLocal(readLocal()), []);
 
-  const account: unknown = user?.user_metadata?.["preferences"];
-  const preferences = useMemo(
-    () => (account ? sanitizePreferences(account) : local),
-    [account, local],
-  );
+  // Supabase hands back a new user object on every token refresh and profile update, so compare
+  // the saved preferences by content. Otherwise unsaved edits in Settings get thrown away.
+  const account = JSON.stringify(user?.user_metadata?.["preferences"] ?? null);
+  const preferences = useMemo(() => {
+    const saved: unknown = JSON.parse(account);
+    return saved ? sanitizePreferences(saved) : local;
+  }, [account, local]);
 
   useEffect(() => {
     document.documentElement.dataset["reduceMotion"] = String(preferences.reduceMotion);

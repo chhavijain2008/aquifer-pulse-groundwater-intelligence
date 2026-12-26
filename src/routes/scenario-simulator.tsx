@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
 import { useMemo, useState } from "react";
 import { CloudRain, Info, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 import {
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/scenario-simulator")({
       "Scenario Simulator — AQUIFER PULSE",
       "Recompute groundwater scenarios from rainfall, demand, extraction, and intervention assumptions.",
     ),
+  validateSearch: stationParam,
   component: ScenarioSimulator,
 });
 
@@ -63,8 +65,12 @@ const PRESET_MAP = new Map(PRESETS.map((p) => [p.id, p]));
 
 function ScenarioSimulator() {
   const { preferences } = usePreferences();
-  const [regionChoice, setRegionId] = useState<string | null>(null);
-  const regionId = regionChoice ?? preferences.defaultStation;
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const [scenario, setScenario] = useState<Scenario>({ ...BASELINE_SCENARIO });
   const [activePreset, setActivePreset] = useState<string>("baseline");
 

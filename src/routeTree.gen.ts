@@ -20,7 +20,6 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScenarioSimulatorRouteImport } from './routes/scenario-simulator'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StressIntelligenceRouteImport } from './routes/stress-intelligence'
-import { Route as SupabaseTestRouteImport } from './routes/supabase-test'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -77,11 +76,6 @@ const StressIntelligenceRoute = StressIntelligenceRouteImport.update({
   path: '/stress-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SupabaseTestRoute = SupabaseTestRouteImport.update({
-  id: '/supabase-test',
-  path: '/supabase-test',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -95,7 +89,6 @@ export interface FileRoutesByFullPath {
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -109,7 +102,6 @@ export interface FileRoutesByTo {
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -124,7 +116,6 @@ export interface FileRoutesById {
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -140,7 +131,6 @@ export interface FileRouteTypes {
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -154,7 +144,6 @@ export interface FileRouteTypes {
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   id:
     | '__root__'
     | '/'
@@ -168,7 +157,6 @@ export interface FileRouteTypes {
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -183,7 +171,6 @@ export interface RootRouteChildren {
   ScenarioSimulatorRoute: typeof ScenarioSimulatorRoute
   SignupRoute: typeof SignupRoute
   StressIntelligenceRoute: typeof StressIntelligenceRoute
-  SupabaseTestRoute: typeof SupabaseTestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -265,13 +252,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StressIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/supabase-test': {
-      id: '/supabase-test'
-      path: '/supabase-test'
-      fullPath: '/supabase-test'
-      preLoaderRoute: typeof SupabaseTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -287,7 +267,6 @@ const rootRouteChildren: RootRouteChildren = {
   ScenarioSimulatorRoute: ScenarioSimulatorRoute,
   SignupRoute: SignupRoute,
   StressIntelligenceRoute: StressIntelligenceRoute,
-  SupabaseTestRoute: SupabaseTestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

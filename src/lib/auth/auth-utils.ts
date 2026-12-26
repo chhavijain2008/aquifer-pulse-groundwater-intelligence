@@ -19,7 +19,8 @@ export function authErrorMessage(error: unknown): string {
   if (code === "invalid_credentials") return "That email and password do not match an account.";
   if (code === "email_not_confirmed")
     return "Confirm your email address first. Check your inbox for the confirmation link.";
-  if (code === "user_already_exists") return "An account with this email already exists.";
+  if (code === "user_already_exists" || code === "email_exists")
+    return "An account with this email already exists.";
   if (code === "weak_password") return message || "Choose a stronger password.";
   if (code === "same_password") return "Choose a password different from your current one.";
   if (status === 429) return "Too many attempts. Wait a minute, then try again.";

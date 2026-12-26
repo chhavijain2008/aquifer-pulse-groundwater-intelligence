@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
 import { useMemo, useState } from "react";
 import {
   Droplets,
@@ -60,6 +61,7 @@ export const Route = createFileRoute("/extraction-optimiser")({
       "Extraction Optimiser — AQUIFER PULSE",
       "Compare budget-aware groundwater allocation strategies using the supplied optimiser.",
     ),
+  validateSearch: stationParam,
   component: ExtractionOptimiser,
 });
 
@@ -67,8 +69,12 @@ const SECTOR_ICONS = { domestic: Users, agricultural: Tractor, industrial: Facto
 
 function ExtractionOptimiser() {
   const { preferences } = usePreferences();
-  const [regionChoice, setRegionId] = useState<string | null>(null);
-  const regionId = regionChoice ?? preferences.defaultStation;
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const [demandPct, setDemandPct] = useState(0);
   const [budgetPct, setBudgetPct] = useState(80);
   const [settings, setSettings] = useState<OptimiserSettings>({ ...DEFAULT_SETTINGS });

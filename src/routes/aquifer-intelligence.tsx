@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Map as MapIcon, MapPin } from "lucide-react";
 import { IndiaMap } from "@/components/map/india-map";
 import { StationPanel } from "@/components/shell/station-panel";
 import { PageHeader, Section, SimulatedNote, RiskLegend } from "@/components/shell/widgets";
-import { allSnapshots, type LayerId } from "@/lib/aquifer/app-data";
+import { allSnapshots, LAYERS, type LayerId } from "@/lib/aquifer/app-data";
 import { getRegion, REGIONS } from "@/lib/aquifer/data";
-import { matchStation } from "@/lib/aquifer/station-search";
+import { matchStation, stationParam } from "@/lib/aquifer/station-search";
 import { RISK_LEVELS } from "@/lib/aquifer/risk";
 import { usePreferences } from "@/lib/preferences";
 
@@ -17,19 +17,42 @@ export const Route = createFileRoute("/aquifer-intelligence")({
       "Aquifer Intelligence — AQUIFER PULSE",
       "Explore simulated station-level groundwater risk, forecast, depth, rainfall, and extraction indicators on the India map.",
     ),
-  validateSearch: (search: Record<string, unknown>): { station?: string } =>
-    REGIONS.some((r) => r.id === search["station"]) ? { station: String(search["station"]) } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { station?: string; layer?: LayerId; q?: string } => {
+    const layer = LAYERS.find((l) => l.id === search["layer"])?.id;
+    const q = typeof search["q"] === "string" ? search["q"].slice(0, 60) : "";
+    return { ...stationParam(search), ...(layer ? { layer } : {}), ...(q ? { q } : {}) };
+  },
   component: AquiferIntelligence,
 });
 
 function AquiferIntelligence() {
   const snaps = useMemo(() => allSnapshots(), []);
-  const { station } = Route.useSearch();
+  const { station, layer: linkedLayer, q: linkedQuery } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { preferences } = usePreferences();
-  const [layerChoice, setLayer] = useState<LayerId | null>(null);
-  const layer = layerChoice ?? preferences.defaultMapLayer;
-  const [query, setQuery] = useState("");
+  const layer = linkedLayer ?? preferences.defaultMapLayer;
+  const setLayer = (next: LayerId) =>
+    void navigate({
+      search: (prev) => ({ ...prev, layer: next }),
+      replace: true,
+      resetScroll: false,
+    });
+  const [query, setQuery] = useState(linkedQuery ?? "");
+  // A state picked in global search arrives as ?q= and fills the list filter.
+  useEffect(() => {
+    if (linkedQuery) setQuery(linkedQuery);
+  }, [linkedQuery]);
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    if (linkedQuery)
+      void navigate({
+        search: ({ q: _q, ...rest }) => rest,
+        replace: true,
+        resetScroll: false,
+      });
+  };
   const [band, setBand] = useState("All");
 
   // The selection lives in the URL, so search results and alerts can link straight to it.
@@ -37,7 +60,11 @@ function AquiferIntelligence() {
   const pickedHere = useRef<string | null>(null);
   const setSelected = (id: string) => {
     pickedHere.current = id;
-    void navigate({ search: { station: id }, replace: true, resetScroll: false });
+    void navigate({
+      search: (prev) => ({ ...prev, station: id }),
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const selectedSnap = snaps.find((s) => s.region.id === selected) ?? null;
@@ -117,7 +144,7 @@ function AquiferIntelligence() {
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => changeQuery(e.target.value)}
                 placeholder="Filter by district, state or aquifer"
                 aria-label="Filter station list"
                 suppressHydrationWarning
@@ -146,7 +173,7 @@ function AquiferIntelligence() {
                     type="button"
                     className="text-primary underline"
                     onClick={() => {
-                      setQuery("");
+                      changeQuery("");
                       setBand("All");
                     }}
                   >

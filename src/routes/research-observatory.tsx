@@ -338,7 +338,7 @@ function ResearchObservatory() {
                   </SelectTrigger>
 
                   <SelectContent>
-                    <SelectItem value="network">First station (default)</SelectItem>
+                    <SelectItem value="network">Highest-error station</SelectItem>
 
                     {regions.map((r) => (
                       <SelectItem key={r.id} value={r.id}>
