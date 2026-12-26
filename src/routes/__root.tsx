@@ -196,6 +196,14 @@ function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="dashboard-content" data-density={compactMetrics ? "compact" : "comfortable"}>{children}</main>
+        {pathname === "/stress-intelligence" && (
+          <aside className="mx-6 mb-6 rounded-xl border p-5">
+            <h2 className="text-lg font-semibold">How to read an alert</h2>
+            <p>Check the forecast period and uncertainty range.</p>
+            <p>One unusual reading is not enough for a high-confidence alert.</p>
+            <p>These are synthetic demo values, not pumping instructions.</p>
+          </aside>
+        )}
       </div>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="settings-dialog">
