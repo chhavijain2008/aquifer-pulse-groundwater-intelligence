@@ -610,3 +610,15 @@ body { background: var(--mist); }
   .public-site[data-reveals-ready="true"] .scroll-reveal:not(.is-visible) { opacity: 1; transform: none; }
   .hero-topography path, .leaflet-overlay-pane path.leaflet-interactive, .orbit-one, .orbit-two { animation: none; }
 }
+
+/* Auth, account and search states. */
+.auth-success { margin: 2px 0; color: var(--deep-teal); font-size: 10px; line-height: 1.6; }
+.auth-submit:disabled, .auth-inline-link:disabled { opacity: .6; cursor: progress; }
+.header-signout { border: 0; background: none; cursor: pointer; font-family: inherit; }
+button.topbar-search, button.topbar-account, button.account-login { cursor: pointer; }
+button.topbar-account { border: 0; background: none; font-family: inherit; }
+button.account-login { border: 0; }
+.breadcrumbs button { display: inline-flex; align-items: center; gap: inherit; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.route-loading { display: flex; min-height: 50vh; align-items: center; justify-content: center; gap: 10px; color: var(--muted-foreground); font-size: 12px; }
+html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, html[data-reduce-motion="true"] *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+html[data-reduce-motion="true"] .scroll-reveal { opacity: 1 !important; transform: none !important; }

@@ -144,6 +144,7 @@ function CommandCentre() {
               <Link
                 key={s.region.id}
                 to="/aquifer-intelligence"
+                search={{ station: s.region.id }}
                 className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/70 p-3 transition-colors hover:border-primary/40"
               >
                 <div className="flex items-center gap-3">

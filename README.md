@@ -51,3 +51,16 @@ Supabase columns and RLS permissions.
 ## Data pipeline
 
 See [docs/data-pipeline.md](docs/data-pipeline.md) for the deployed Supabase schema contract, CSV formats, provenance rules, trusted server ingestion, atomic forecast persistence, permissions, and verification steps. The CSV adapter and observed-data forecast service are reusable foundations; dashboard upload/history UI integration and live Supabase verification remain deployment work.
+
+## Accounts and settings
+
+Sign-in uses Supabase Auth with the anon (publishable) key only.
+
+1. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+2. In Supabase, open Authentication → URL Configuration. Set the Site URL and allow `<site>/login` and `<site>/reset-password` as redirect URLs.
+3. Keep the email provider enabled and set the minimum password length to 8 or more.
+4. Set `VITE_REQUIRE_AUTH=true` to require sign-in for the workspace screens. It is off by default so the synthetic demo stays open.
+
+The route guard runs in the browser and is not a data security boundary; row level security and the server functions enforce access to data.
+
+Preferences are saved in the browser for guests and in the user's Auth metadata when signed in, so no database migration is needed.

@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
-import { useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth/auth-context";
+import { usePreferences } from "@/lib/preferences";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Activity } from "lucide-react";
@@ -25,7 +27,7 @@ import {
 } from "@/components/shell/widgets";
 import { MODELS, evaluate, forecast, type ModelId } from "@/lib/aquifer/models";
 import { REGIONS, getSeries } from "@/lib/aquifer/data";
-import { BASELINE_DRIVERS, DEFAULT_HORIZON } from "@/lib/aquifer/app-data";
+import { BASELINE_DRIVERS } from "@/lib/aquifer/app-data";
 import { fetchRegions } from "@/lib/aquifer/regions-repository";
 import {
   persistForecastRun,
@@ -59,9 +61,17 @@ const MODEL_COLORS: Record<ModelId, string> = {
 };
 
 function ForecastLab() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
-  const [modelId, setModelId] = useState<ModelId>("gbt");
-  const [horizon, setHorizon] = useState<number>(DEFAULT_HORIZON);
+  const { preferences } = usePreferences();
+  const { status } = useAuth();
+  const [regionChoice, setRegionId] = useState<string | null>(null);
+  const [modelChoice, setModelId] = useState<ModelId | null>(null);
+  const [horizonChoice, setHorizon] = useState<number | null>(null);
+  const regionId = regionChoice ?? preferences.defaultStation;
+  const modelId: ModelId = modelChoice ?? preferences.defaultModel;
+  const horizon = horizonChoice ?? preferences.defaultHorizon;
+  const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "error"; message?: string }>(
+    { state: "idle" },
+  );
 
   const region = REGIONS.find((r) => r.id === regionId)!;
   const series = getSeries(regionId);
@@ -102,7 +112,11 @@ function ForecastLab() {
 
   const m = ev.metrics;
 
+  useEffect(() => setSave({ state: "idle" }), [regionId, modelId, horizon]);
+
   async function saveIntelligenceResults() {
+    setSave({ state: "saving" });
+    let savedRun = "";
     try {
       const dbRegions = await fetchRegions();
       const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
@@ -118,6 +132,7 @@ function ForecastLab() {
         points: fc,
         provenance,
       });
+      savedRun = runId;
       await persistModelEvaluation({
         regionId: dbRegion.id,
         modelId,
@@ -131,13 +146,18 @@ function ForecastLab() {
         assessment: risk,
         provenance,
       });
-      toast.success(
-        `Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`,
-      );
+      const message = `Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`;
+      setSave({ state: "saved", message });
+      toast.success(message);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not persist intelligence results.",
-      );
+      const reason =
+        error instanceof Error ? error.message : "Could not persist intelligence results.";
+      // The three writes are separate, so say what did get through.
+      const message = savedRun
+        ? `Forecast run ${savedRun} was saved, but the rest failed: ${reason}`
+        : reason;
+      setSave({ state: "error", message });
+      toast.error(message);
     }
   }
 
@@ -165,9 +185,28 @@ function ForecastLab() {
         }
       />
 
-      <div className="flex justify-end">
-        <Button onClick={saveIntelligenceResults} size="sm">
-          Save forecast, evaluation & stress to Supabase
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {save.message ? (
+          <p
+            className={save.state === "error" ? "auth-error" : "auth-success"}
+            role={save.state === "error" ? "alert" : "status"}
+          >
+            {save.message}
+          </p>
+        ) : status === "signedOut" ? (
+          <p className="text-xs text-muted-foreground">
+            <Link to="/login" search={{ redirect: "/forecast-lab" }} className="underline">
+              Sign in
+            </Link>{" "}
+            to save results.
+          </p>
+        ) : null}
+        <Button
+          onClick={saveIntelligenceResults}
+          size="sm"
+          disabled={status !== "signedIn" || save.state === "saving"}
+        >
+          {save.state === "saving" ? "Saving…" : "Save forecast, evaluation & stress to Supabase"}
         </Button>
       </div>
 

@@ -16,6 +16,7 @@ import { Route as ExtractionOptimiserRouteImport } from './routes/extraction-opt
 import { Route as ForecastLabRouteImport } from './routes/forecast-lab'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResearchObservatoryRouteImport } from './routes/research-observatory'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScenarioSimulatorRouteImport } from './routes/scenario-simulator'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StressIntelligenceRouteImport } from './routes/stress-intelligence'
@@ -56,6 +57,11 @@ const ResearchObservatoryRoute = ResearchObservatoryRouteImport.update({
   path: '/research-observatory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScenarioSimulatorRoute = ScenarioSimulatorRouteImport.update({
   id: '/scenario-simulator',
   path: '/scenario-simulator',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   ForecastLabRoute: typeof ForecastLabRoute
   LoginRoute: typeof LoginRoute
   ResearchObservatoryRoute: typeof ResearchObservatoryRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ScenarioSimulatorRoute: typeof ScenarioSimulatorRoute
   SignupRoute: typeof SignupRoute
   StressIntelligenceRoute: typeof StressIntelligenceRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResearchObservatoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scenario-simulator': {
       id: '/scenario-simulator'
       path: '/scenario-simulator'
@@ -263,6 +283,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForecastLabRoute: ForecastLabRoute,
   LoginRoute: LoginRoute,
   ResearchObservatoryRoute: ResearchObservatoryRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ScenarioSimulatorRoute: ScenarioSimulatorRoute,
   SignupRoute: SignupRoute,
   StressIntelligenceRoute: StressIntelligenceRoute,

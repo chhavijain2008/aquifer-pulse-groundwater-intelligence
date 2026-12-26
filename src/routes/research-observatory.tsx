@@ -33,6 +33,8 @@ import {
 import { MODELS, evaluate } from "@/lib/aquifer/models";
 import { REGIONS, getSeries, N_YEARS } from "@/lib/aquifer/data";
 import { MODEL_COLOR } from "@/lib/research-colors";
+import { toSimulatorRegions } from "@/lib/aquifer/simulator-regions";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -64,9 +66,13 @@ function ResearchObservatory() {
     setIsClient(true);
   }, []);
 
+  const [reload, setReload] = useState(0);
+
   // Fetch region metadata and sector demand from Supabase.
   useEffect(() => {
     let active = true;
+    setDbLoading(true);
+    setDbError(null);
 
     fetchRegions()
       .then((data) => {
@@ -92,7 +98,13 @@ function ResearchObservatory() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reload]);
+
+  // Database rows use their own ids; the simulator is keyed by station id.
+  const regions = useMemo(() => {
+    const mapped = toSimulatorRegions(dbRegions);
+    return mapped.length > 0 ? mapped : REGIONS;
+  }, [dbRegions]);
 
   // Network-wide model comparison: mean of per-station metrics.
   const networkComparison = useMemo(
@@ -133,10 +145,7 @@ function ResearchObservatory() {
   // Use Supabase region metadata when available.
   // Model calculations still use the existing synthetic simulator.
   const stationRows = useMemo(() => {
-    const sourceRegions =
-      dbRegions.length > 0 ? dbRegions : REGIONS;
-
-    const rows = sourceRegions.map((r) => {
+    const rows = regions.map((r) => {
       const evals = MODELS.map((m) => ({
         modelId: m.id,
         metrics: evaluate(r.id, m.id).metrics,
@@ -164,7 +173,7 @@ function ResearchObservatory() {
     });
 
     return rows.sort((a, b) => b.rmse - a.rmse);
-  }, [dbRegions]);
+  }, [regions]);
 
   // Temporal holdout: recursive error growth.
   const holdoutChart = useMemo(() => {
@@ -218,21 +227,25 @@ function ResearchObservatory() {
         </div>
       ) : (
         <>
+          {dbError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/70 p-3 text-xs text-muted-foreground">
+              <span>Database regions could not be loaded, so the local simulator list is shown.</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>Retry</Button>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <StatCard
               label="Stations"
-              value={
-                dbRegions.length > 0
-                  ? dbRegions.length
-                  : REGIONS.length
-              }
+              value={regions.length}
               icon={Database}
               hint={
                 dbLoading
                   ? "Loading database..."
                   : dbError
                     ? "Local fallback data"
-                    : "Supabase region records"
+                    : dbRegions.length > 0
+                      ? "Supabase region records"
+                      : "Local fallback data"
               }
             />
 
@@ -367,10 +380,7 @@ function ResearchObservatory() {
                       First station (default)
                     </SelectItem>
 
-                    {(dbRegions.length > 0
-                      ? dbRegions
-                      : REGIONS
-                    ).map((r) => (
+                    {regions.map((r) => (
                       <SelectItem
                         key={r.id}
                         value={r.id}

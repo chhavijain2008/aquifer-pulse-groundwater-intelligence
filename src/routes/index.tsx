@@ -28,6 +28,9 @@ import { IndiaMap } from "@/components/map/india-map";
 import { allSnapshots, DEFAULT_MODEL, type LayerId, type StationSnapshot, BASELINE_DRIVERS } from "@/lib/aquifer/app-data";
 import { forecast } from "@/lib/aquifer/models";
 import { pageMeta } from "@/lib/page-meta";
+import { useSignOut } from "@/components/shell/account-menu";
+import { useAuth } from "@/lib/auth/auth-context";
+import { usePreferences } from "@/lib/preferences";
 
 export const Route = createFileRoute("/")({
   head: () => pageMeta(
@@ -79,7 +82,11 @@ function LandingPage() {
   const snapshots = useMemo(() => allSnapshots(), []);
   const pageRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mapLayer, setMapLayer] = useState<LayerId>("stress");
+  const [layerChoice, setMapLayer] = useState<LayerId | null>(null);
+  const { preferences } = usePreferences();
+  const mapLayer = layerChoice ?? preferences.defaultMapLayer;
+  const signedIn = useAuth().status === "signedIn";
+  const signOut = useSignOut();
   const [mobileMenu, setMobileMenu] = useState(false);
   const selected = snapshots.find((item) => item.region.id === selectedId) ?? snapshots[0];
   const critical = snapshots.filter((item) => item.risk.level === "Critical").length;
@@ -116,7 +123,7 @@ function LandingPage() {
         <nav className={mobileMenu ? "public-nav public-nav-open" : "public-nav"} aria-label="Main navigation">
           <Link to="/command-centre" onClick={() => setMobileMenu(false)}>Platform</Link><a href="#intelligence" onClick={() => setMobileMenu(false)}>Intelligence</a><a href="#pipeline" onClick={() => setMobileMenu(false)}>How it works</a><Link to="/research-observatory" onClick={() => setMobileMenu(false)}>Research</Link>
         </nav>
-        <div className="public-header-actions"><Link className="header-signin" to="/login">Sign in</Link><Link className="button-primary header-cta" to="/signup">Get started <ArrowRight /></Link></div>
+        <div className="public-header-actions">{signedIn ? <><button type="button" className="header-signin header-signout" onClick={() => void signOut()}>Sign out</button><Link className="button-primary header-cta" to="/command-centre">Open workspace <ArrowRight /></Link></> : <><Link className="header-signin" to="/login">Sign in</Link><Link className="button-primary header-cta" to="/signup">Get started <ArrowRight /></Link></>}</div>
       </header>
 
       <main>
@@ -177,7 +184,7 @@ function LandingPage() {
         <section className="final-cta-section water-field scroll-reveal"><div className="cta-contours" aria-hidden="true" /><div className="landing-container final-cta"><span className="eyebrow">A CLEARER VIEW STARTS HERE</span><h2>Better intelligence.<br /><em>Smarter water decisions.</em></h2><p>Step into the connected groundwater workspace.</p><Link to="/command-centre" className="button-primary button-large">Enter AQUIFER PULSE <ArrowRight /></Link><span className="final-cta-note"><span className="status-dot" /> Demonstration workspace · generated sample data</span></div></section>
       </main>
 
-      <footer className="public-footer"><div className="landing-container footer-top"><Link to="/" className="brand-lockup public-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link><p>Know the water beneath.<br />Decide with greater clarity.</p><div className="footer-links"><Link to="/command-centre">Platform</Link><Link to="/aquifer-intelligence">Intelligence</Link><Link to="/research-observatory">Research</Link><Link to="/login">Sign in</Link></div></div><div className="landing-container footer-bottom"><span>© 2026 AQUIFER PULSE · FRONTEND DEMONSTRATION</span><span>All measurements, model outputs, and risk bands are generated from synthetic demo data. Not official groundwater observations or assessments.</span></div></footer>
+      <footer className="public-footer"><div className="landing-container footer-top"><Link to="/" className="brand-lockup public-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link><p>Know the water beneath.<br />Decide with greater clarity.</p><div className="footer-links"><Link to="/command-centre">Platform</Link><Link to="/aquifer-intelligence">Intelligence</Link><Link to="/research-observatory">Research</Link>{signedIn ? <Link to="/command-centre">Workspace</Link> : <Link to="/login">Sign in</Link>}</div></div><div className="landing-container footer-bottom"><span>© 2026 AQUIFER PULSE · FRONTEND DEMONSTRATION</span><span>All measurements, model outputs, and risk bands are generated from synthetic demo data. Not official groundwater observations or assessments.</span></div></footer>
     </div>
   );
 }

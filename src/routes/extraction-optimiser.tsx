@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
+import { usePreferences } from "@/lib/preferences";
 import { useMemo, useState } from "react";
 import {
   Droplets,
@@ -61,7 +62,9 @@ export const Route = createFileRoute("/extraction-optimiser")({
 const SECTOR_ICONS = { domestic: Users, agricultural: Tractor, industrial: Factory } as const;
 
 function ExtractionOptimiser() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
+  const { preferences } = usePreferences();
+  const [regionChoice, setRegionId] = useState<string | null>(null);
+  const regionId = regionChoice ?? preferences.defaultStation;
   const [demandPct, setDemandPct] = useState(0);
   const [budgetPct, setBudgetPct] = useState(80);
   const [settings, setSettings] = useState<OptimiserSettings>({ ...DEFAULT_SETTINGS });

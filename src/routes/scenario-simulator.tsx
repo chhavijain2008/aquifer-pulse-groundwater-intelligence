@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
+import { usePreferences } from "@/lib/preferences";
 import { useMemo, useState } from "react";
 import { CloudRain, Info, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 import {
@@ -57,7 +58,9 @@ export const Route = createFileRoute("/scenario-simulator")({
 const PRESET_MAP = new Map(PRESETS.map((p) => [p.id, p]));
 
 function ScenarioSimulator() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
+  const { preferences } = usePreferences();
+  const [regionChoice, setRegionId] = useState<string | null>(null);
+  const regionId = regionChoice ?? preferences.defaultStation;
   const [scenario, setScenario] = useState<Scenario>({ ...BASELINE_SCENARIO });
   const [activePreset, setActivePreset] = useState<string>("baseline");
 

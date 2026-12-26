@@ -8,49 +8,32 @@ import {
   HeadContent,
   Scripts,
   useRouterState,
+  useNavigate,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  Activity,
-  Beaker,
-  ChevronDown,
-  Droplets,
-  FlaskConical,
-  Gauge,
-  LogIn,
-  Map as MapIcon,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Radio,
-  Search,
-  Settings2,
-  SlidersHorizontal,
-  Waves,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, LogIn, Menu, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Toaster } from "@/components/ui/sonner";
+import { AccountMenu } from "@/components/shell/account-menu";
+import { GlobalSearch } from "@/components/shell/global-search";
+import { SettingsDialog } from "@/components/shell/settings-dialog";
+import { AuthProvider, useAuth } from "@/lib/auth/auth-context";
+import { REQUIRE_AUTH } from "@/lib/auth/auth-utils";
+import { DASHBOARD_PATHS, NAV } from "@/lib/nav";
+import { PreferencesProvider, usePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-
-const NAV = [
-  { to: "/command-centre", label: "Command Centre", icon: Radio },
-  { to: "/aquifer-intelligence", label: "Aquifer Intelligence", icon: MapIcon },
-  { to: "/forecast-lab", label: "Forecast Lab", icon: Activity },
-  { to: "/stress-intelligence", label: "Stress Intelligence", icon: Waves },
-  { to: "/scenario-simulator", label: "Scenario Simulator", icon: SlidersHorizontal },
-  { to: "/extraction-optimiser", label: "Extraction Optimiser", icon: Droplets },
-  { to: "/research-observatory", label: "Research Observatory", icon: FlaskConical },
-] as const;
-const DASHBOARD_PATHS = new Set<string>(NAV.map((item) => item.to));
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -129,31 +112,81 @@ function SidebarBody({
         <div className="sidebar-bottom">
           <div className="dataset-tag"><span className="status-dot" /> Simulated demo network</div>
           <p>28 station points · generated measurements, not observed CGWB data.</p>
-          <div className="sidebar-account">
-            <span className="account-avatar">AP</span>
-            <span className="account-copy"><strong>Demo workspace</strong><small>Sign-in not connected</small></span>
-            <Link to="/login" className="account-login" aria-label="Open sign in"><LogIn /></Link>
-          </div>
+          <SidebarAccount onSettings={onSettings} onNavigate={onNavigate} />
         </div>
       ) : (
-        <Link to="/login" title="Demo workspace · Sign in" className="collapsed-account"><span>AP</span></Link>
+        <CollapsedAccount onSettings={onSettings} />
       )}
     </>
   );
+}
+
+function SidebarAccount({
+  onSettings,
+  onNavigate,
+}: {
+  onSettings?: (() => void) | undefined;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const { status, displayName, initials } = useAuth();
+  const signedIn = status === "signedIn";
+  return (
+    <div className="sidebar-account">
+      <span className="account-avatar">{initials}</span>
+      <span className="account-copy">
+        <strong>{signedIn ? displayName : "Demo workspace"}</strong>
+        <small>{status === "loading" ? "Checking session…" : signedIn ? "Signed in" : "Not signed in"}</small>
+      </span>
+      {signedIn ? (
+        <AccountMenu
+          onSettings={() => {
+            onSettings?.();
+            onNavigate?.();
+          }}
+        >
+          <button type="button" className="account-login" aria-label="Open account menu"><ChevronDown size={14} /></button>
+        </AccountMenu>
+      ) : (
+        <Link to="/login" className="account-login" aria-label="Open sign in"><LogIn /></Link>
+      )}
+    </div>
+  );
+}
+
+function CollapsedAccount({ onSettings }: { onSettings?: (() => void) | undefined }) {
+  const { status, displayName, initials } = useAuth();
+  if (status === "signedIn")
+    return (
+      <AccountMenu onSettings={() => onSettings?.()}>
+        <button type="button" title={displayName} aria-label="Open account menu" className="collapsed-account border-0 bg-transparent"><span>{initials}</span></button>
+      </AccountMenu>
+    );
+  return <Link to="/login" title="Demo workspace · Sign in" className="collapsed-account"><span>AP</span></Link>;
+}
+
+function TopbarAccount({ onSettings }: { onSettings: () => void }) {
+  const { status, displayName, initials } = useAuth();
+  if (status === "signedIn")
+    return (
+      <AccountMenu onSettings={onSettings}>
+        <button type="button" className="topbar-account" aria-label="Account menu"><span className="account-avatar">{initials}</span><span className="max-w-32 truncate">{displayName}</span></button>
+      </AccountMenu>
+    );
+  return <Link to="/login" className="topbar-account"><span className="account-avatar">AP</span><span>Sign in</span></Link>;
 }
 
 function DashboardShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const [compactMetrics, setCompactMetrics] = useState(false);
+  const { preferences } = usePreferences();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const current = NAV.find((item) => item.to === pathname) ?? NAV[0]!;
   const Icon = current.icon;
+  const navigate = useNavigate();
 
   return (
-    <div className="dashboard-shell" data-reduce-motion={reduceMotion ? "true" : "false"}>
+    <div className="dashboard-shell">
       <aside className={cn("dashboard-sidebar topo-texture", collapsed ? "dashboard-sidebar-collapsed" : "")}>
         <div className="sidebar-head">
           <Brand compact={collapsed} />
@@ -186,38 +219,53 @@ function DashboardShell({ children }: { children: ReactNode }) {
             <Brand />
           </div>
           <div className="topbar-heading">
-            <div className="breadcrumbs"><span>AQUIFER PULSE</span><ChevronDown aria-hidden="true" /><span>Workspace</span></div>
+            <div className="breadcrumbs">
+              <Link to="/">AQUIFER PULSE</Link>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger aria-label="Switch screen"><ChevronDown aria-hidden="true" /><span>Workspace</span></DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {NAV.map((item) => (
+                    <DropdownMenuItem key={item.to} onSelect={() => void navigate({ to: item.to })}>
+                      <item.icon /> {item.label}
+                      {item.to === pathname ? <Check className="ml-auto" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <p className="topbar-page-title" aria-hidden="true"><Icon />{current.label}</p>
           </div>
           <div className="topbar-actions">
-            <Link to="/aquifer-intelligence" className="topbar-search"><Search /><span>Explore stations</span><kbd>↵</kbd></Link>
+            <GlobalSearch />
             <Badge variant="outline" className="topbar-status"><span className="status-dot" /> Demo data</Badge>
-            <Link to="/login" className="topbar-account"><span className="account-avatar">AP</span><span>Sign in</span></Link>
+            <TopbarAccount onSettings={() => setSettingsOpen(true)} />
           </div>
         </header>
-        <main className="dashboard-content" data-density={compactMetrics ? "compact" : "comfortable"}>{children}</main>
+        <main className="dashboard-content" data-density={preferences.compactMetrics ? "compact" : "comfortable"}>{children}</main>
       </div>
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="settings-dialog">
-          <DialogHeader>
-            <DialogTitle>Display settings</DialogTitle>
-            <DialogDescription>Adjust how the demo workspace feels while you explore.</DialogDescription>
-          </DialogHeader>
-          <div className="settings-list">
-            <div className="setting-row">
-              <div className="setting-copy"><strong>Reduce motion</strong><span>Pause ambient and interface animations.</span></div>
-              <Switch checked={reduceMotion} onCheckedChange={setReduceMotion} aria-label="Reduce motion" />
-            </div>
-            <div className="setting-row">
-              <div className="setting-copy"><strong>Compact metric cards</strong><span>Use tighter spacing for dashboard numbers.</span></div>
-              <Switch checked={compactMetrics} onCheckedChange={setCompactMetrics} aria-label="Compact metric cards" />
-            </div>
-          </div>
-          <p className="settings-demo-note">These display preferences last for this visit only; this preview is not connected to an account.</p>
-        </DialogContent>
-      </Dialog>
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
+}
+
+/** Client-side gate used when VITE_REQUIRE_AUTH=true. Data access is still enforced server-side. */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (status === "signedOut" && DASHBOARD_PATHS.has(pathname))
+      void navigate({ to: "/login", search: { redirect: pathname }, replace: true });
+  }, [status, pathname, navigate]);
+
+  if (status !== "signedIn")
+    return (
+      <div className="route-loading" role="status">
+        {status === "loading" ? "Checking your session…" : "Redirecting to sign in…"}
+      </div>
+    );
+  return <>{children}</>;
 }
 
 function NotFoundComponent() {
@@ -296,7 +344,17 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <Toaster position="top-right" richColors />
-      {DASHBOARD_PATHS.has(pathname) ? <DashboardShell><Outlet /></DashboardShell> : <Outlet />}
+      <AuthProvider>
+        <PreferencesProvider>
+          {!DASHBOARD_PATHS.has(pathname) ? (
+            <Outlet />
+          ) : REQUIRE_AUTH ? (
+            <RequireAuth><DashboardShell><Outlet /></DashboardShell></RequireAuth>
+          ) : (
+            <DashboardShell><Outlet /></DashboardShell>
+          )}
+        </PreferencesProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

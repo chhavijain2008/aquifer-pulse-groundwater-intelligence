@@ -22,6 +22,8 @@ export interface IndiaMapProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   className?: string;
+  /** A station to centre on, e.g. one opened from a link. */
+  focus?: { lat: number; lng: number } | null;
 }
 
 interface MarkerEntry {
@@ -39,6 +41,7 @@ export function IndiaMap({
   selectedId,
   onSelect,
   className,
+  focus,
 }: IndiaMapProps) {
   const def = LAYERS.find((l) => l.id === layer) ?? LAYERS[0]!;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,6 +55,8 @@ export function IndiaMap({
   selectedRef.current = selectedId;
 
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [showLayers, setShowLayers] = useState(false);
 
@@ -86,7 +91,14 @@ export function IndiaMap({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const L = (await import("leaflet")).default;
+      const L = await import("leaflet").then(
+        (module) => module.default,
+        () => null,
+      );
+      if (!L) {
+        if (!cancelled) setLoadError(true);
+        return;
+      }
       if (cancelled || !containerRef.current || mapRef.current) return;
       LRef.current = L;
       const map = L.map(containerRef.current, {
@@ -113,7 +125,7 @@ export function IndiaMap({
       layerGroupRef.current = null;
       markersRef.current = [];
     };
-  }, []);
+  }, [attempt]);
 
   // redraw markers when data / layer / readiness change
   useEffect(() => {
@@ -157,15 +169,53 @@ export function IndiaMap({
     }
   }, [selectedId, def, ready]);
 
-  const flyTo = (lat: number, lng: number) => {
-    mapRef.current?.flyTo([lat, lng], Math.max(mapRef.current.getZoom(), 7), { duration: 0.8 });
+  const moveTo = (center: [number, number], zoom: number) => {
+    const animate = document.documentElement.dataset["reduceMotion"] !== "true";
+    if (animate) mapRef.current?.flyTo(center, zoom, { duration: 0.8 });
+    else mapRef.current?.setView(center, zoom, { animate: false });
   };
 
-  const resetView = () => mapRef.current?.flyTo(INDIA_CENTER, DEFAULT_ZOOM, { duration: 0.8 });
+  const flyTo = (lat: number, lng: number) => {
+    if (mapRef.current) moveTo([lat, lng], Math.max(mapRef.current.getZoom(), 7));
+  };
+
+  const resetView = () => moveTo(INDIA_CENTER, DEFAULT_ZOOM);
+
+  useEffect(() => {
+    if (ready && focus) flyTo(focus.lat, focus.lng);
+  }, [ready, focus]);
+
+  const choose = (r: (typeof REGIONS)[number]) => {
+    onSelect(r.id);
+    flyTo(r.lat, r.lng);
+    setQuery("");
+  };
 
   return (
     <div className={cn("relative overflow-hidden rounded-xl border border-border/70", className)}>
       <div ref={containerRef} className="h-full w-full" />
+      {!ready ? (
+        <div className="route-loading absolute inset-0 z-[900]" role="status">
+          {loadError ? (
+            <>
+              The map could not load.
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLoadError(false);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </>
+          ) : (
+            "Loading map…"
+          )}
+        </div>
+      ) : null}
 
       {/* search */}
       <div className="map-search-control absolute left-3 top-3 z-[1000] w-56 sm:w-64">
@@ -174,6 +224,10 @@ export function IndiaMap({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches[0]) choose(matches[0]);
+              if (e.key === "Escape") setQuery("");
+            }}
             aria-label="Search stations by district or state"
             suppressHydrationWarning
             style={{}}
@@ -197,11 +251,7 @@ export function IndiaMap({
               <button
                 key={r.id}
                 type="button"
-                onClick={() => {
-                  onSelect(r.id);
-                  flyTo(r.lat, r.lng);
-                  setQuery("");
-                }}
+                onClick={() => choose(r)}
                 className="flex min-h-11 w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-accent"
               >
                 <span>
@@ -214,6 +264,10 @@ export function IndiaMap({
               </button>
             ))}
           </div>
+        ) : query.trim() ? (
+          <p className="mt-1 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-muted-foreground shadow-lg" role="status">
+            No district or state matches “{query.trim()}”.
+          </p>
         ) : null}
       </div>
 
