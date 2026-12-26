@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
+import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
 import { useMemo, useState } from "react";
 import {
   Droplets,
@@ -54,14 +56,25 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/extraction-optimiser")({
-  head: () => pageMeta('Extraction Optimiser — AQUIFER PULSE', 'Compare budget-aware groundwater allocation strategies using the supplied optimiser.'),
+  head: () =>
+    pageMeta(
+      "Extraction Optimiser — AQUIFER PULSE",
+      "Compare budget-aware groundwater allocation strategies using the supplied optimiser.",
+    ),
+  validateSearch: stationParam,
   component: ExtractionOptimiser,
 });
 
 const SECTOR_ICONS = { domestic: Users, agricultural: Tractor, industrial: Factory } as const;
 
 function ExtractionOptimiser() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
+  const { preferences } = usePreferences();
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const [demandPct, setDemandPct] = useState(0);
   const [budgetPct, setBudgetPct] = useState(80);
   const [settings, setSettings] = useState<OptimiserSettings>({ ...DEFAULT_SETTINGS });
@@ -304,8 +317,18 @@ function ExtractionOptimiser() {
                     formatter={(v: number) => [`${v} MCM`, ""]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar isAnimationActive={false} dataKey="Demand-only" fill="var(--color-chart-4)" radius={[4, 4, 0, 0]} />
-                  <Bar isAnimationActive={false} dataKey="Optimised" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="Demand-only"
+                    fill="var(--color-chart-4)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="Optimised"
+                    fill="var(--color-chart-1)"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

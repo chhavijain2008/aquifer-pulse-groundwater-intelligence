@@ -151,8 +151,8 @@
 .brand-name { color: inherit; font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: .105em; white-space: nowrap; }
 .brand-caption { color: inherit; font-size: 9px; letter-spacing: .13em; opacity: .67; text-transform: uppercase; white-space: nowrap; }
 .dashboard-sidebar .brand-lockup { color: oklch(0.94 0.014 220); }
-.dashboard-sidebar-collapsed .brand-copy, .dashboard-sidebar-collapsed .sidebar-collapse { display: none; }
-.dashboard-sidebar-collapsed .sidebar-head { justify-content: center; }
+.dashboard-sidebar-collapsed .brand-copy { display: none; }
+.dashboard-sidebar-collapsed .sidebar-head { flex-direction: column; align-items: center; justify-content: center; }
 .sidebar-collapse { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; border: 1px solid oklch(1 0 0 / 12%); border-radius: 10px; color: oklch(0.86 0.018 220); background: oklch(0.34 0.042 236 / 80%); cursor: pointer; transition: background .2s, color .2s; }
 .sidebar-collapse:hover { color: oklch(0.9 0.075 190); background: oklch(0.4 0.045 230); }
 .sidebar-collapse svg { width: 15px; height: 15px; }
@@ -610,3 +610,15 @@ body { background: var(--mist); }
   .public-site[data-reveals-ready="true"] .scroll-reveal:not(.is-visible) { opacity: 1; transform: none; }
   .hero-topography path, .leaflet-overlay-pane path.leaflet-interactive, .orbit-one, .orbit-two { animation: none; }
 }
+
+/* Auth, account and search states. */
+.auth-success { margin: 2px 0; color: var(--deep-teal); font-size: 10px; line-height: 1.6; }
+.auth-submit:disabled, .auth-inline-link:disabled { opacity: .6; cursor: progress; }
+.header-signout { border: 0; background: none; cursor: pointer; font-family: inherit; }
+button.topbar-search, button.topbar-account, button.account-login { cursor: pointer; }
+button.topbar-account { border: 0; background: none; font-family: inherit; }
+button.account-login { border: 0; }
+.breadcrumbs button { display: inline-flex; align-items: center; gap: inherit; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.route-loading { display: flex; min-height: 50vh; align-items: center; justify-content: center; gap: 10px; color: var(--muted-foreground); font-size: 12px; }
+html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, html[data-reduce-motion="true"] *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+html[data-reduce-motion="true"] .scroll-reveal { opacity: 1 !important; transform: none !important; }
