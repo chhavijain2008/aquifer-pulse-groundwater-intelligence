@@ -12,7 +12,15 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, LogIn, Menu, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  LogIn,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings2,
+} from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +77,11 @@ function NavLinks({
             title={collapsed ? item.label : undefined}
             aria-label={item.label}
             aria-current={active ? "page" : undefined}
-            className={cn("sidebar-link", active && "sidebar-link-active", collapsed && "sidebar-link-collapsed")}
+            className={cn(
+              "sidebar-link",
+              active && "sidebar-link-active",
+              collapsed && "sidebar-link-collapsed",
+            )}
           >
             <Icon aria-hidden="true" />
             <span className={collapsed ? "sr-only" : undefined}>{item.label}</span>
@@ -110,7 +122,9 @@ function SidebarBody({
       </div>
       {!collapsed ? (
         <div className="sidebar-bottom">
-          <div className="dataset-tag"><span className="status-dot" /> Simulated demo network</div>
+          <div className="dataset-tag">
+            <span className="status-dot" /> Simulated demo network
+          </div>
           <p>28 station points · generated measurements, not observed CGWB data.</p>
           <SidebarAccount onSettings={onSettings} onNavigate={onNavigate} />
         </div>
@@ -135,7 +149,9 @@ function SidebarAccount({
       <span className="account-avatar">{initials}</span>
       <span className="account-copy">
         <strong>{signedIn ? displayName : "Demo workspace"}</strong>
-        <small>{status === "loading" ? "Checking session…" : signedIn ? "Signed in" : "Not signed in"}</small>
+        <small>
+          {status === "loading" ? "Checking session…" : signedIn ? "Signed in" : "Not signed in"}
+        </small>
       </span>
       {signedIn ? (
         <AccountMenu
@@ -144,10 +160,14 @@ function SidebarAccount({
             onNavigate?.();
           }}
         >
-          <button type="button" className="account-login" aria-label="Open account menu"><ChevronDown size={14} /></button>
+          <button type="button" className="account-login" aria-label="Open account menu">
+            <ChevronDown size={14} />
+          </button>
         </AccountMenu>
       ) : (
-        <Link to="/login" className="account-login" aria-label="Open sign in"><LogIn /></Link>
+        <Link to="/login" className="account-login" aria-label="Open sign in">
+          <LogIn />
+        </Link>
       )}
     </div>
   );
@@ -158,10 +178,21 @@ function CollapsedAccount({ onSettings }: { onSettings?: (() => void) | undefine
   if (status === "signedIn")
     return (
       <AccountMenu onSettings={() => onSettings?.()}>
-        <button type="button" title={displayName} aria-label="Open account menu" className="collapsed-account border-0 bg-transparent"><span>{initials}</span></button>
+        <button
+          type="button"
+          title={displayName}
+          aria-label="Open account menu"
+          className="collapsed-account border-0 bg-transparent"
+        >
+          <span>{initials}</span>
+        </button>
       </AccountMenu>
     );
-  return <Link to="/login" title="Demo workspace · Sign in" className="collapsed-account"><span>AP</span></Link>;
+  return (
+    <Link to="/login" title="Demo workspace · Sign in" className="collapsed-account">
+      <span>AP</span>
+    </Link>
+  );
 }
 
 function TopbarAccount({ onSettings }: { onSettings: () => void }) {
@@ -169,10 +200,18 @@ function TopbarAccount({ onSettings }: { onSettings: () => void }) {
   if (status === "signedIn")
     return (
       <AccountMenu onSettings={onSettings}>
-        <button type="button" className="topbar-account" aria-label="Account menu"><span className="account-avatar">{initials}</span><span className="max-w-32 truncate">{displayName}</span></button>
+        <button type="button" className="topbar-account" aria-label="Account menu">
+          <span className="account-avatar">{initials}</span>
+          <span className="max-w-32 truncate">{displayName}</span>
+        </button>
       </AccountMenu>
     );
-  return <Link to="/login" className="topbar-account"><span className="account-avatar">AP</span><span>Sign in</span></Link>;
+  return (
+    <Link to="/login" className="topbar-account">
+      <span className="account-avatar">AP</span>
+      <span>Sign in</span>
+    </Link>
+  );
 }
 
 function DashboardShell({ children }: { children: ReactNode }) {
@@ -187,7 +226,12 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="dashboard-shell">
-      <aside className={cn("dashboard-sidebar topo-texture", collapsed ? "dashboard-sidebar-collapsed" : "")}>
+      <aside
+        className={cn(
+          "dashboard-sidebar topo-texture",
+          collapsed ? "dashboard-sidebar-collapsed" : "",
+        )}
+      >
         <div className="sidebar-head">
           <Brand compact={collapsed} />
           <button
@@ -208,12 +252,17 @@ function DashboardShell({ children }: { children: ReactNode }) {
           <div className="topbar-mobile-brand">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open navigation"><Menu /></Button>
+                <Button variant="ghost" size="icon" aria-label="Open navigation">
+                  <Menu />
+                </Button>
               </SheetTrigger>
               <SheetContent side="left" className="mobile-sidebar-sheet">
                 <SheetTitle className="sr-only">AQUIFER PULSE navigation</SheetTitle>
                 <Brand />
-                <SidebarBody onNavigate={() => setMobileOpen(false)} onSettings={() => setSettingsOpen(true)} />
+                <SidebarBody
+                  onNavigate={() => setMobileOpen(false)}
+                  onSettings={() => setSettingsOpen(true)}
+                />
               </SheetContent>
             </Sheet>
             <Brand />
@@ -222,7 +271,10 @@ function DashboardShell({ children }: { children: ReactNode }) {
             <div className="breadcrumbs">
               <Link to="/">AQUIFER PULSE</Link>
               <DropdownMenu modal={false}>
-                <DropdownMenuTrigger aria-label="Switch screen"><ChevronDown aria-hidden="true" /><span>Workspace</span></DropdownMenuTrigger>
+                <DropdownMenuTrigger aria-label="Switch screen">
+                  <ChevronDown aria-hidden="true" />
+                  <span>Workspace</span>
+                </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   {NAV.map((item) => (
                     <DropdownMenuItem key={item.to} onSelect={() => void navigate({ to: item.to })}>
@@ -233,15 +285,25 @@ function DashboardShell({ children }: { children: ReactNode }) {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <p className="topbar-page-title" aria-hidden="true"><Icon />{current.label}</p>
+            <p className="topbar-page-title" aria-hidden="true">
+              <Icon />
+              {current.label}
+            </p>
           </div>
           <div className="topbar-actions">
             <GlobalSearch />
-            <Badge variant="outline" className="topbar-status"><span className="status-dot" /> Demo data</Badge>
+            <Badge variant="outline" className="topbar-status">
+              <span className="status-dot" /> Demo data
+            </Badge>
             <TopbarAccount onSettings={() => setSettingsOpen(true)} />
           </div>
         </header>
-        <main className="dashboard-content" data-density={preferences.compactMetrics ? "compact" : "comfortable"}>{children}</main>
+        <main
+          className="dashboard-content"
+          data-density={preferences.compactMetrics ? "compact" : "comfortable"}
+        >
+          {children}
+        </main>
       </div>
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
@@ -275,7 +337,9 @@ function NotFoundComponent() {
         <span className="eyebrow">AQUIFER PULSE · 404</span>
         <h1>We can’t find that view.</h1>
         <p>The page may have moved. The intelligence workspace is still right here.</p>
-        <Link to="/" className="button-primary">Return to the landing page</Link>
+        <Link to="/" className="button-primary">
+          Return to the landing page
+        </Link>
       </div>
     </div>
   );
@@ -295,8 +359,18 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1>This view didn’t load.</h1>
         <p>Try again, or return to the landing page to continue exploring the demo.</p>
         <div className="error-actions">
-          <button className="button-primary" onClick={() => { router.invalidate(); reset(); }}>Try again</button>
-          <Link to="/" className="button-secondary">Go to landing page</Link>
+          <button
+            className="button-primary"
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
+          >
+            Try again
+          </button>
+          <Link to="/" className="button-secondary">
+            Go to landing page
+          </Link>
         </div>
       </div>
     </div>
@@ -309,9 +383,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "AQUIFER PULSE — Groundwater Intelligence" },
-      { name: "description", content: "Know the water beneath. Predictive groundwater intelligence for clearer water decisions." },
+      {
+        name: "description",
+        content:
+          "Know the water beneath. Predictive groundwater intelligence for clearer water decisions.",
+      },
       { property: "og:title", content: "AQUIFER PULSE — Groundwater Intelligence" },
-      { property: "og:description", content: "Know the water beneath. Predictive groundwater intelligence for clearer water decisions." },
+      {
+        property: "og:description",
+        content:
+          "Know the water beneath. Predictive groundwater intelligence for clearer water decisions.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -320,7 +402,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -332,8 +417,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
     </html>
   );
 }
@@ -349,9 +439,15 @@ function RootComponent() {
           {!DASHBOARD_PATHS.has(pathname) ? (
             <Outlet />
           ) : REQUIRE_AUTH ? (
-            <RequireAuth><DashboardShell><Outlet /></DashboardShell></RequireAuth>
+            <RequireAuth>
+              <DashboardShell>
+                <Outlet />
+              </DashboardShell>
+            </RequireAuth>
           ) : (
-            <DashboardShell><Outlet /></DashboardShell>
+            <DashboardShell>
+              <Outlet />
+            </DashboardShell>
           )}
         </PreferencesProvider>
       </AuthProvider>

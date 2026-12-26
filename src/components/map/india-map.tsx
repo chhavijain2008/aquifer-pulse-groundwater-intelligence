@@ -110,7 +110,8 @@ export function IndiaMap({
         attributionControl: true,
       });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 12,
       }).addTo(map);
       L.control.zoom({ position: "bottomright" }).addTo(map);
@@ -265,7 +266,10 @@ export function IndiaMap({
             ))}
           </div>
         ) : query.trim() ? (
-          <p className="mt-1 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-muted-foreground shadow-lg" role="status">
+          <p
+            className="mt-1 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-muted-foreground shadow-lg"
+            role="status"
+          >
             No district or state matches “{query.trim()}”.
           </p>
         ) : null}

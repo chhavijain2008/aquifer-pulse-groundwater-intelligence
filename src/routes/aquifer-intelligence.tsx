@@ -12,7 +12,11 @@ import { RISK_LEVELS } from "@/lib/aquifer/risk";
 import { usePreferences } from "@/lib/preferences";
 
 export const Route = createFileRoute("/aquifer-intelligence")({
-  head: () => pageMeta('Aquifer Intelligence — AQUIFER PULSE', 'Explore simulated station-level groundwater risk, forecast, depth, rainfall, and extraction indicators on the India map.'),
+  head: () =>
+    pageMeta(
+      "Aquifer Intelligence — AQUIFER PULSE",
+      "Explore simulated station-level groundwater risk, forecast, depth, rainfall, and extraction indicators on the India map.",
+    ),
   validateSearch: (search: Record<string, unknown>): { station?: string } =>
     REGIONS.some((r) => r.id === search["station"]) ? { station: String(search["station"]) } : {},
   component: AquiferIntelligence,

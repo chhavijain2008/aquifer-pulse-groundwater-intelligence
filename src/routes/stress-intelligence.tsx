@@ -29,7 +29,11 @@ import { RISK_BANDS, RISK_LEVELS, RISK_WEIGHTS, RISK_MODEL_NOTE } from "@/lib/aq
 import { getSeries } from "@/lib/aquifer/data";
 
 export const Route = createFileRoute("/stress-intelligence")({
-  head: () => pageMeta('Stress Intelligence — AQUIFER PULSE', 'Inspect project-generated groundwater risk scores and their simulated station-level drivers.'),
+  head: () =>
+    pageMeta(
+      "Stress Intelligence — AQUIFER PULSE",
+      "Inspect project-generated groundwater risk scores and their simulated station-level drivers.",
+    ),
   component: StressIntelligence,
 });
 
@@ -210,7 +214,12 @@ function StressIntelligence() {
                     contentStyle={tooltipStyle}
                     formatter={(v: number) => [`${v}%`, "deficit"]}
                   />
-                  <Bar isAnimationActive={false} dataKey="deficit" fill="var(--color-chart-4)" radius={[0, 4, 4, 0]} />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="deficit"
+                    fill="var(--color-chart-4)"
+                    radius={[0, 4, 4, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

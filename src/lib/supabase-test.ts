@@ -1,4 +1,3 @@
-
 import { fetchRegions } from "./aquifer/regions-repository";
 
 export async function testSupabaseConnection() {

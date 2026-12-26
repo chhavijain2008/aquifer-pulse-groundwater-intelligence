@@ -51,7 +51,11 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/scenario-simulator")({
-  head: () => pageMeta('Scenario Simulator — AQUIFER PULSE', 'Recompute groundwater scenarios from rainfall, demand, extraction, and intervention assumptions.'),
+  head: () =>
+    pageMeta(
+      "Scenario Simulator — AQUIFER PULSE",
+      "Recompute groundwater scenarios from rainfall, demand, extraction, and intervention assumptions.",
+    ),
   component: ScenarioSimulator,
 });
 
@@ -287,7 +291,8 @@ function ScenarioSimulator() {
                     formatter={(v: unknown, name: string) => [`${Number(v).toFixed(1)} m`, name]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simLo"
                     name="Scenario 90% lower"
                     stroke="none"
@@ -295,7 +300,8 @@ function ScenarioSimulator() {
                     fillOpacity={0.08}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simHi"
                     name="Scenario 90% upper"
                     stroke="none"
@@ -303,14 +309,16 @@ function ScenarioSimulator() {
                     fillOpacity={0.08}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="baseline"
                     name="Baseline"
                     stroke="var(--color-chart-1)"
                     strokeWidth={2}
                     fill="none"
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simulated"
                     name="Scenario"
                     stroke="var(--color-chart-4)"
@@ -342,13 +350,15 @@ function ScenarioSimulator() {
                     formatter={(v: number) => [`${v} MCM`, ""]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar isAnimationActive={false}
+                  <Bar
+                    isAnimationActive={false}
                     dataKey="demand"
                     name="Scenario demand"
                     fill="var(--color-chart-1)"
                     radius={[4, 4, 0, 0]}
                   />
-                  <Bar isAnimationActive={false}
+                  <Bar
+                    isAnimationActive={false}
                     dataKey="budget"
                     name="Budget share"
                     fill="var(--color-chart-2)"

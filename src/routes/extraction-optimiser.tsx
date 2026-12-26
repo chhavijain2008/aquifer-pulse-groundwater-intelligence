@@ -55,7 +55,11 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/extraction-optimiser")({
-  head: () => pageMeta('Extraction Optimiser — AQUIFER PULSE', 'Compare budget-aware groundwater allocation strategies using the supplied optimiser.'),
+  head: () =>
+    pageMeta(
+      "Extraction Optimiser — AQUIFER PULSE",
+      "Compare budget-aware groundwater allocation strategies using the supplied optimiser.",
+    ),
   component: ExtractionOptimiser,
 });
 
@@ -307,8 +311,18 @@ function ExtractionOptimiser() {
                     formatter={(v: number) => [`${v} MCM`, ""]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar isAnimationActive={false} dataKey="Demand-only" fill="var(--color-chart-4)" radius={[4, 4, 0, 0]} />
-                  <Bar isAnimationActive={false} dataKey="Optimised" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="Demand-only"
+                    fill="var(--color-chart-4)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="Optimised"
+                    fill="var(--color-chart-1)"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

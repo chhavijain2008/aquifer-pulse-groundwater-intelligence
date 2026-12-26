@@ -1,17 +1,8 @@
-
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useEffect, useMemo, useState } from "react";
-import {
-  fetchRegions,
-  type SupabaseRegion,
-} from "@/lib/aquifer/regions-repository";
-import {
-  FlaskConical,
-  Database,
-  Timer,
-  Trophy,
-} from "lucide-react";
+import { fetchRegions, type SupabaseRegion } from "@/lib/aquifer/regions-repository";
+import { FlaskConical, Database, Timer, Trophy } from "lucide-react";
 import {
   CartesianGrid,
   Legend,
@@ -82,11 +73,7 @@ function ResearchObservatory() {
       })
       .catch((error) => {
         if (active) {
-          setDbError(
-            error instanceof Error
-              ? error.message
-              : "Failed to load database regions",
-          );
+          setDbError(error instanceof Error ? error.message : "Failed to load database regions");
         }
       })
       .finally(() => {
@@ -138,9 +125,7 @@ function ResearchObservatory() {
     [],
   );
 
-  const best = [...networkComparison].sort(
-    (a, b) => a.rmse - b.rmse,
-  )[0]!;
+  const best = [...networkComparison].sort((a, b) => a.rmse - b.rmse)[0]!;
 
   // Use Supabase region metadata when available.
   // Model calculations still use the existing synthetic simulator.
@@ -151,14 +136,10 @@ function ResearchObservatory() {
         metrics: evaluate(r.id, m.id).metrics,
       }));
 
-      const bestM = [...evals].sort(
-        (a, b) => a.metrics.rmse - b.metrics.rmse,
-      )[0]!;
+      const bestM = [...evals].sort((a, b) => a.metrics.rmse - b.metrics.rmse)[0]!;
 
       const s = getSeries(r.id);
-      const missing = s.depth.filter(
-        (v) => v == null || Number.isNaN(v),
-      ).length;
+      const missing = s.depth.filter((v) => v == null || Number.isNaN(v)).length;
 
       return {
         region: r,
@@ -166,8 +147,7 @@ function ResearchObservatory() {
         rmse: bestM.metrics.rmse,
         mae: bestM.metrics.mae,
         coverage: bestM.metrics.coverage,
-        completeness:
-          ((s.depth.length - missing) / s.depth.length) * 100,
+        completeness: ((s.depth.length - missing) / s.depth.length) * 100,
         months: s.depth.length,
       };
     });
@@ -178,11 +158,7 @@ function ResearchObservatory() {
   // Temporal holdout: recursive error growth.
   const holdoutChart = useMemo(() => {
     const selectedRegion = stationRows.find(
-      (r) =>
-        r.region.id ===
-        (regionId === "network"
-          ? stationRows[0]?.region.id
-          : regionId),
+      (r) => r.region.id === (regionId === "network" ? stationRows[0]?.region.id : regionId),
     );
 
     if (!selectedRegion) return [];
@@ -201,10 +177,7 @@ function ResearchObservatory() {
 
       for (const { id, ev } of evs) {
         const h = ev.holdout[i]!;
-        point[id] =
-          Math.round(
-            Math.abs(h.actual - h.recursive) * 100,
-          ) / 100;
+        point[id] = Math.round(Math.abs(h.actual - h.recursive) * 100) / 100;
       }
 
       return point;
@@ -228,9 +201,21 @@ function ResearchObservatory() {
       ) : (
         <>
           {dbError ? (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/70 p-3 text-xs text-muted-foreground">
-              <span>Database regions could not be loaded, so the local simulator list is shown.</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>Retry</Button>
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/70 p-3 text-xs text-muted-foreground"
+            >
+              <span>
+                Database regions could not be loaded, so the local simulator list is shown.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReload((n) => n + 1)}
+              >
+                Retry
+              </Button>
             </div>
           ) : null}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -289,21 +274,11 @@ function ResearchObservatory() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-border/70 bg-muted/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">
-                        Model
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
-                        MAE (m)
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
-                        RMSE (m)
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
-                        90% cov.
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
-                        Rec. MAE
-                      </th>
+                      <th className="px-3 py-2 font-medium">Model</th>
+                      <th className="px-3 py-2 text-right font-medium">MAE (m)</th>
+                      <th className="px-3 py-2 text-right font-medium">RMSE (m)</th>
+                      <th className="px-3 py-2 text-right font-medium">90% cov.</th>
+                      <th className="px-3 py-2 text-right font-medium">Rec. MAE</th>
                     </tr>
                   </thead>
 
@@ -324,10 +299,7 @@ function ResearchObservatory() {
                           >
                             ●
                           </span>{" "}
-                          <span className="text-foreground">
-                            {c.name}
-                          </span>
-
+                          <span className="text-foreground">{c.name}</span>
                           {c.id === best.id ? (
                             <span className="ml-1.5 rounded bg-primary/15 px-1 text-[9px] text-primary">
                               best RMSE
@@ -335,21 +307,15 @@ function ResearchObservatory() {
                           ) : null}
                         </td>
 
-                        <td className="px-3 py-2 text-right font-mono">
-                          {c.mae.toFixed(2)}
-                        </td>
+                        <td className="px-3 py-2 text-right font-mono">{c.mae.toFixed(2)}</td>
 
-                        <td className="px-3 py-2 text-right font-mono">
-                          {c.rmse.toFixed(2)}
-                        </td>
+                        <td className="px-3 py-2 text-right font-mono">{c.rmse.toFixed(2)}</td>
 
                         <td className="px-3 py-2 text-right font-mono">
                           {Math.round(c.coverage * 100)}%
                         </td>
 
-                        <td className="px-3 py-2 text-right font-mono">
-                          {c.recMae.toFixed(2)}
-                        </td>
+                        <td className="px-3 py-2 text-right font-mono">{c.recMae.toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -357,9 +323,8 @@ function ResearchObservatory() {
               </div>
 
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Coverage close to 90% means the conformal
-                prediction intervals are well calibrated on
-                the simulated series.
+                Coverage close to 90% means the conformal prediction intervals are well calibrated
+                on the simulated series.
               </p>
             </Section>
 
@@ -367,24 +332,16 @@ function ResearchObservatory() {
               title="Temporal holdout: recursive error growth"
               description="Absolute error by forecast month on the held-out year"
               actions={
-                <Select
-                  value={regionId}
-                  onValueChange={setRegionId}
-                >
+                <Select value={regionId} onValueChange={setRegionId}>
                   <SelectTrigger className="w-44">
                     <SelectValue />
                   </SelectTrigger>
 
                   <SelectContent>
-                    <SelectItem value="network">
-                      First station (default)
-                    </SelectItem>
+                    <SelectItem value="network">First station (default)</SelectItem>
 
                     {regions.map((r) => (
-                      <SelectItem
-                        key={r.id}
-                        value={r.id}
-                      >
+                      <SelectItem key={r.id} value={r.id}>
                         {r.name}, {r.state}
                       </SelectItem>
                     ))}
@@ -394,10 +351,7 @@ function ResearchObservatory() {
             >
               <div className="rounded-xl border border-border/70 bg-card/70 p-3">
                 <div className="h-64">
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                  >
+                  <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={holdoutChart}
                       margin={{
@@ -407,37 +361,23 @@ function ResearchObservatory() {
                         bottom: 0,
                       }}
                     >
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="var(--color-border)"
-                      />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
 
                       <XAxis
                         dataKey="date"
                         tick={{ fontSize: 9 }}
-                        tickFormatter={(v: string) =>
-                          v.slice(2)
-                        }
+                        tickFormatter={(v: string) => v.slice(2)}
                         interval={3}
                       />
 
-                      <YAxis
-                        tick={{ fontSize: 10 }}
-                        width={34}
-                        unit=" m"
-                      />
+                      <YAxis tick={{ fontSize: 10 }} width={34} unit=" m" />
 
                       <ReTooltip
                         contentStyle={tooltipStyle}
-                        formatter={(v: number | string) => [
-                          `${Number(v).toFixed(2)} m`,
-                          "",
-                        ]}
+                        formatter={(v: number | string) => [`${Number(v).toFixed(2)} m`, ""]}
                       />
 
-                      <Legend
-                        wrapperStyle={{ fontSize: 10 }}
-                      />
+                      <Legend wrapperStyle={{ fontSize: 10 }} />
 
                       {MODELS.map((m) => (
                         <Line
@@ -465,37 +405,20 @@ function ResearchObservatory() {
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-muted/95 text-left text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
                   <tr className="border-b border-border/70">
-                    <th className="px-3 py-2 font-medium">
-                      Station
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      Best model
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      RMSE
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      MAE
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      Coverage
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      Months
-                    </th>
+                    <th className="px-3 py-2 font-medium">Station</th>
+                    <th className="px-3 py-2 font-medium">Best model</th>
+                    <th className="px-3 py-2 text-right font-medium">RMSE</th>
+                    <th className="px-3 py-2 text-right font-medium">MAE</th>
+                    <th className="px-3 py-2 text-right font-medium">Coverage</th>
+                    <th className="px-3 py-2 text-right font-medium">Months</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {stationRows.map((r) => (
-                    <tr
-                      key={r.region.id}
-                      className="border-b border-border/50 last:border-0"
-                    >
+                    <tr key={r.region.id} className="border-b border-border/50 last:border-0">
                       <td className="px-3 py-2">
-                        <span className="font-medium text-foreground">
-                          {r.region.name}
-                        </span>
+                        <span className="font-medium text-foreground">{r.region.name}</span>
 
                         <span className="ml-1 text-[10px] text-muted-foreground">
                           {r.region.state}
@@ -510,26 +433,18 @@ function ResearchObservatory() {
                         >
                           ●
                         </span>{" "}
-                        {MODELS.find(
-                          (m) => m.id === r.best,
-                        )?.name}
+                        {MODELS.find((m) => m.id === r.best)?.name}
                       </td>
 
-                      <td className="px-3 py-2 text-right font-mono">
-                        {r.rmse.toFixed(2)}
-                      </td>
+                      <td className="px-3 py-2 text-right font-mono">{r.rmse.toFixed(2)}</td>
 
-                      <td className="px-3 py-2 text-right font-mono">
-                        {r.mae.toFixed(2)}
-                      </td>
+                      <td className="px-3 py-2 text-right font-mono">{r.mae.toFixed(2)}</td>
 
                       <td className="px-3 py-2 text-right font-mono">
                         {Math.round(r.coverage * 100)}%
                       </td>
 
-                      <td className="px-3 py-2 text-right font-mono">
-                        {r.months}
-                      </td>
+                      <td className="px-3 py-2 text-right font-mono">{r.months}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -540,34 +455,29 @@ function ResearchObservatory() {
           <Reveal label="Evaluation methodology">
             <div className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
               <p>
-                • Each model is trained on the earliest months
-                of each station's series, then calibrated and
-                tested on later months (a strict temporal
-                holdout — no future data leaks into training).
+                • Each model is trained on the earliest months of each station's series, then
+                calibrated and tested on later months (a strict temporal holdout — no future data
+                leaks into training).
               </p>
 
               <p>
-                • One-step metrics use observed history at
-                each test month; recursive metrics roll the
-                model forward 24 months on its own predictions.
+                • One-step metrics use observed history at each test month; recursive metrics roll
+                the model forward 24 months on its own predictions.
               </p>
 
               <p>
-                • 90% prediction intervals come from
-                split-conformal calibration; coverage is the
+                • 90% prediction intervals come from split-conformal calibration; coverage is the
                 share of test months the interval captures.
               </p>
 
               <p>
-                • Permutation importance (Forecast Lab)
-                measures how much test RMSE degrades when a
+                • Permutation importance (Forecast Lab) measures how much test RMSE degrades when a
                 feature group is shuffled.
               </p>
 
               <p>
-                • {totalMonths.toLocaleString()} simulated
-                station-months in total; completeness is 100%
-                because the series are generated without gaps.
+                • {totalMonths.toLocaleString()} simulated station-months in total; completeness is
+                100% because the series are generated without gaps.
               </p>
             </div>
           </Reveal>
@@ -575,10 +485,8 @@ function ResearchObservatory() {
       )}
 
       <SimulatedNote>
-        All models, metrics and intervals here are computed
-        from the synthetic demo dataset. Nothing on this
-        screen constitutes real-world validation or official
-        results.
+        All models, metrics and intervals here are computed from the synthetic demo dataset. Nothing
+        on this screen constitutes real-world validation or official results.
       </SimulatedNote>
     </div>
   );

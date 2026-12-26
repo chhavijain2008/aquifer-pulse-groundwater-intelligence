@@ -69,9 +69,10 @@ function ForecastLab() {
   const regionId = regionChoice ?? preferences.defaultStation;
   const modelId: ModelId = modelChoice ?? preferences.defaultModel;
   const horizon = horizonChoice ?? preferences.defaultHorizon;
-  const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "error"; message?: string }>(
-    { state: "idle" },
-  );
+  const [save, setSave] = useState<{
+    state: "idle" | "saving" | "saved" | "error";
+    message?: string;
+  }>({ state: "idle" });
 
   const region = REGIONS.find((r) => r.id === regionId)!;
   const series = getSeries(regionId);
