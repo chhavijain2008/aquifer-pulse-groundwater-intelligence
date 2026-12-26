@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import BrandLogo from "@/components/BrandLogo";
 import {
   Outlet,
   Link,
@@ -54,7 +55,7 @@ const DASHBOARD_PATHS = new Set<string>(NAV.map((item) => item.to));
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/command-centre" className={cn("brand-lockup", compact && "brand-lockup-compact")}>
-      <span className="brand-mark" aria-hidden="true"><Beaker /></span>
+      <BrandLogo size={42} className="brand-mark" />
       <span className="brand-copy">
         <span className="brand-name">AQUIFER PULSE</span>
         <span className="brand-caption">Groundwater intelligence</span>

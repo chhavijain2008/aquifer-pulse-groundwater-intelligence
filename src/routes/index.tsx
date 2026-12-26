@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import BrandLogo from "@/components/BrandLogo";
 import {
   Activity,
   ArrowDownRight,
@@ -110,7 +111,7 @@ function LandingPage() {
   return (
     <div className="public-site" ref={pageRef}>
       <header className="public-header">
-        <Link to="/" className="brand-lockup public-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link>
+        <Link to="/" className="brand-lockup public-brand"><BrandLogo size={42} className="brand-mark" /><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link>
         <button className="public-mobile-menu" type="button" aria-label={mobileMenu ? "Close navigation" : "Open navigation"} onClick={() => setMobileMenu((open) => !open)}>{mobileMenu ? <span aria-hidden="true">×</span> : <Menu />}</button>
         <nav className={mobileMenu ? "public-nav public-nav-open" : "public-nav"} aria-label="Main navigation">
           <Link to="/command-centre" onClick={() => setMobileMenu(false)}>Platform</Link><a href="#intelligence" onClick={() => setMobileMenu(false)}>Intelligence</a><a href="#pipeline" onClick={() => setMobileMenu(false)}>How it works</a><Link to="/research-observatory" onClick={() => setMobileMenu(false)}>Research</Link>

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Beaker, Eye, EyeOff, Waves } from "lucide-react";
 import { toast } from "sonner";
 import { pageMeta } from "@/lib/page-meta";
+import BrandLogo from "@/components/BrandLogo";
 
 export const Route = createFileRoute("/login")({
   head: () => pageMeta("Sign in — AQUIFER PULSE", "Sign-in preview for the AQUIFER PULSE groundwater intelligence workspace."),
@@ -24,7 +25,7 @@ function LoginPage() {
     <main className="auth-page">
       <section className="auth-story water-field">
         <div className="auth-topography" aria-hidden="true"><Waves /><Waves /><Waves /></div>
-        <Link to="/" className="brand-lockup auth-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link>
+        <Link to="/" className="brand-lockup auth-brand"><BrandLogo size={42} className="brand-mark" /><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link>
         <div className="auth-story-content"><span className="eyebrow"><span className="eyebrow-line" /> THE SIGNAL IS STILL THERE</span><h1>Welcome back to<br /><em>water intelligence.</em></h1><p>Return to the forecasts, risk signals, and scenarios shaping a clearer view beneath the surface.</p><div className="auth-story-graphic"><div className="auth-orbit orbit-one" /><div className="auth-orbit orbit-two" /><div className="auth-water-core"><Waves /></div><span className="auth-point point-one" /><span className="auth-point point-two" /><span className="auth-point point-three" /><div className="auth-graphic-label">GROUNDWATER SIGNAL <b>LIVE DEMO</b></div></div></div>
         <div className="auth-story-foot"><span>28 monitoring points</span><span>Forecast · Risk · Decisions</span></div>
       </section>
