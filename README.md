@@ -31,3 +31,19 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+
+## Data ingestion and Supabase intelligence persistence
+
+See [`docs/data-pipeline.md`](docs/data-pipeline.md) for the provenance contract,
+expected source-file fields, setup steps and schema compatibility requirements.
+Run [`supabase/inspect_schema.sql`](supabase/inspect_schema.sql) in the Supabase
+SQL editor before reviewing/applying the additive migration in
+[`supabase/migrations/`](supabase/migrations/).
+
+The existing in-browser simulator remains synthetic. The Forecast Lab's
+"Save forecast, evaluation & stress to Supabase" action persists its outputs
+with `data_origin = synthetic`; it does not convert simulator values into
+observations. Real CGWB/IMD ingestion is exposed through typed repository
+functions and requires a verified source file/API adapter plus matching
+Supabase columns and RLS permissions.

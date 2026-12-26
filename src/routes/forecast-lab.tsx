@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Activity } from "lucide-react";
 import {
   Area,
@@ -24,6 +26,9 @@ import {
 import { MODELS, evaluate, forecast, type ModelId } from "@/lib/aquifer/models";
 import { REGIONS, getSeries } from "@/lib/aquifer/data";
 import { BASELINE_DRIVERS, DEFAULT_HORIZON } from "@/lib/aquifer/app-data";
+import { fetchRegions } from "@/lib/aquifer/regions-repository";
+import { persistForecastRun, persistModelEvaluation, persistStressAssessment } from "@/lib/aquifer/intelligence-repository";
+import { assessRisk } from "@/lib/aquifer/risk";
 import {
   Select,
   SelectContent,
@@ -89,6 +94,38 @@ function ForecastLab() {
 
   const m = ev.metrics;
 
+  async function saveIntelligenceResults() {
+    try {
+      const dbRegions = await fetchRegions();
+      const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
+      if (!dbRegion) throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
+      const provenance = "synthetic" as const;
+      const runId = await persistForecastRun({
+        regionId: dbRegion.id,
+        modelId,
+        modelVersion: "aquifer-pulse-browser-model-v1",
+        issueDate: new Date().toISOString(),
+        horizonMonths: horizon,
+        points: fc,
+        provenance,
+        metadata: { simulator: "src/lib/aquifer/data.ts", drivers: BASELINE_DRIVERS, horizon_unit: "months" },
+      });
+      await persistModelEvaluation({
+        regionId: dbRegion.id, modelId, modelVersion: "aquifer-pulse-browser-model-v1",
+        evaluation: ev, dataOrigin: provenance,
+        metadata: { test_months: 24, calibration_months: 24, split: "chronological holdout" },
+      });
+      const risk = assessRisk(regionId, modelId, horizon, BASELINE_DRIVERS);
+      await persistStressAssessment({
+        regionId: dbRegion.id, assessment: risk, provenance,
+        metadata: { model_id: modelId, forecast_horizon_months: horizon },
+      });
+      toast.success(`Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not persist intelligence results.");
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-6">
       <PageHeader
@@ -112,6 +149,12 @@ function ForecastLab() {
           </div>
         }
       />
+
+      <div className="flex justify-end">
+        <Button onClick={saveIntelligenceResults} size="sm">
+          Save forecast, evaluation & stress to Supabase
+        </Button>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard
