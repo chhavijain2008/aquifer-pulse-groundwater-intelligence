@@ -1,3 +1,4 @@
+
 export type DataProvenance = "synthetic" | "observed" | "derived";
 
 export interface ProvenanceMetadata {
@@ -22,7 +23,21 @@ export function validateProvenance(value: ProvenanceMetadata): void {
   if (!["synthetic", "observed", "derived"].includes(value.provenance)) {
     throw new Error("Invalid data provenance.");
   }
-  if (value.provenance === "observed" && !value.sourceAgency && !value.sourceName && !value.sourceFile) {
-    throw new Error("Observed records require a source agency, source name, or source file.");
+
+  if (value.provenance === "observed" && !value.sourceAgency?.trim()) {
+    throw new Error("Observed records require a source agency.");
   }
+}
+
+export function provenanceColumns(value: ProvenanceMetadata) {
+  validateProvenance(value);
+
+  return {
+    data_origin: value.provenance,
+    source_agency:
+      value.provenance === "synthetic"
+        ? "Aquifer Pulse synthetic simulator"
+        : value.sourceAgency ?? null,
+    quality_flag: value.qualityFlag ?? null,
+  };
 }
