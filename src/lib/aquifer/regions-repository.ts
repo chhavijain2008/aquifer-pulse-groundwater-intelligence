@@ -1,4 +1,3 @@
-
 import { supabase } from "@/lib/supabase";
 import type { Region, Sector } from "./data";
 
@@ -34,9 +33,7 @@ export interface SupabaseRegion extends Region {
 export async function fetchRegions(): Promise<SupabaseRegion[]> {
   const [regionsResult, demandResult] = await Promise.all([
     supabase.from("regions").select("*").order("name"),
-    supabase
-      .from("region_sector_demand")
-      .select("region_id, sector, demand_mcm_year"),
+    supabase.from("region_sector_demand").select("region_id, sector, demand_mcm_year"),
   ]);
 
   if (regionsResult.error) {
@@ -51,9 +48,7 @@ export async function fetchRegions(): Promise<SupabaseRegion[]> {
   const demands = demandResult.data as DbSectorDemand[];
 
   return regions.map((row) => {
-    const regionDemands = demands.filter(
-      (item) => item.region_id === row.id
-    );
+    const regionDemands = demands.filter((item) => item.region_id === row.id);
 
     const demand: Record<Sector, number> = {
       domestic: 0,

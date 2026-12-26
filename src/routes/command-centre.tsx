@@ -37,7 +37,11 @@ import { RISK_LEVELS } from "@/lib/aquifer/risk";
 import { getSeries } from "@/lib/aquifer/data";
 
 export const Route = createFileRoute("/command-centre")({
-  head: () => pageMeta('Command Centre — AQUIFER PULSE', 'Network-wide groundwater intelligence from the supplied 28-station simulated dataset.'),
+  head: () =>
+    pageMeta(
+      "Command Centre — AQUIFER PULSE",
+      "Network-wide groundwater intelligence from the supplied 28-station simulated dataset.",
+    ),
   component: CommandCentre,
 });
 
@@ -144,6 +148,7 @@ function CommandCentre() {
               <Link
                 key={s.region.id}
                 to="/aquifer-intelligence"
+                search={{ station: s.region.id }}
                 className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/70 p-3 transition-colors hover:border-primary/40"
               >
                 <div className="flex items-center gap-3">
@@ -239,7 +244,8 @@ function CommandCentre() {
                     contentStyle={tooltipStyle}
                     formatter={(v: number) => [`${v.toFixed(1)} m`, "network mean"]}
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="depth"
                     stroke="var(--color-chart-1)"
                     strokeWidth={2}

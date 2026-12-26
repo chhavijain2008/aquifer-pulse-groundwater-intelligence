@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
+import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
 import { useMemo, useState } from "react";
 import { CloudRain, Info, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 import {
@@ -50,14 +52,25 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/scenario-simulator")({
-  head: () => pageMeta('Scenario Simulator — AQUIFER PULSE', 'Recompute groundwater scenarios from rainfall, demand, extraction, and intervention assumptions.'),
+  head: () =>
+    pageMeta(
+      "Scenario Simulator — AQUIFER PULSE",
+      "Recompute groundwater scenarios from rainfall, demand, extraction, and intervention assumptions.",
+    ),
+  validateSearch: stationParam,
   component: ScenarioSimulator,
 });
 
 const PRESET_MAP = new Map(PRESETS.map((p) => [p.id, p]));
 
 function ScenarioSimulator() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
+  const { preferences } = usePreferences();
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const [scenario, setScenario] = useState<Scenario>({ ...BASELINE_SCENARIO });
   const [activePreset, setActivePreset] = useState<string>("baseline");
 
@@ -284,7 +297,8 @@ function ScenarioSimulator() {
                     formatter={(v: unknown, name: string) => [`${Number(v).toFixed(1)} m`, name]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simLo"
                     name="Scenario 90% lower"
                     stroke="none"
@@ -292,7 +306,8 @@ function ScenarioSimulator() {
                     fillOpacity={0.08}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simHi"
                     name="Scenario 90% upper"
                     stroke="none"
@@ -300,14 +315,16 @@ function ScenarioSimulator() {
                     fillOpacity={0.08}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="baseline"
                     name="Baseline"
                     stroke="var(--color-chart-1)"
                     strokeWidth={2}
                     fill="none"
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="simulated"
                     name="Scenario"
                     stroke="var(--color-chart-4)"
@@ -339,13 +356,15 @@ function ScenarioSimulator() {
                     formatter={(v: number) => [`${v} MCM`, ""]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar isAnimationActive={false}
+                  <Bar
+                    isAnimationActive={false}
                     dataKey="demand"
                     name="Scenario demand"
                     fill="var(--color-chart-1)"
                     radius={[4, 4, 0, 0]}
                   />
-                  <Bar isAnimationActive={false}
+                  <Bar
+                    isAnimationActive={false}
                     dataKey="budget"
                     name="Budget share"
                     fill="var(--color-chart-2)"
