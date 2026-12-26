@@ -40,8 +40,6 @@ import {
   extractionBudget,
   scenarioDemand,
   BASELINE_SCENARIO,
-  toDrivers,
-  totalOf,
 } from "@/lib/aquifer/scenario";
 import {
   Select,
@@ -64,15 +62,20 @@ function ExtractionOptimiser() {
   const [regionId, setRegionId] = useState(REGIONS[0]!.id);
   const [demandPct, setDemandPct] = useState(0);
   const [budgetPct, setBudgetPct] = useState(80);
+  const [riskPct, setRiskPct] = useState(0);
+  const [uncertaintyPct, setUncertaintyPct] = useState(0);
   const [settings, setSettings] = useState<OptimiserSettings>({ ...DEFAULT_SETTINGS });
 
   const region = REGIONS.find((r) => r.id === regionId)!;
   const scenario = { ...BASELINE_SCENARIO, demandPct };
   const demand = useMemo(() => scenarioDemand(region, scenario), [region, scenario]);
-  const budget = useMemo(
+  const fixedBudget = useMemo(
     () => extractionBudget(region, BASELINE_SCENARIO, budgetPct),
     [region, budgetPct],
   );
+  // Proposed research rule (experimental weights): higher risk or uncertainty lowers the budget.
+  const factor = Math.max(0.6, 1 - 0.3 * (riskPct / 100) - 0.2 * (uncertaintyPct / 100));
+  const budget = fixedBudget * factor;
   const strategies = useMemo(
     () => compareStrategies(demand, budget, settings),
     [demand, budget, settings],
@@ -80,6 +83,7 @@ function ExtractionOptimiser() {
 
   const optimised = strategies.find((s) => s.id === "optimised")!;
   const unrestricted = strategies.find((s) => s.id === "unrestricted")!;
+  const fixed = compareStrategies(demand, fixedBudget, settings).find((s) => s.id === "optimised")!;
 
   const chartData = SECTORS.map((s) => ({
     sector: SECTOR_LABEL[s],
@@ -97,7 +101,15 @@ function ExtractionOptimiser() {
         title="Smart Extraction Optimiser"
         subtitle="Allocation of the scenario resource budget across domestic, agricultural and industrial demand. Domestic demand is guaranteed first, the fairness floor is respected, and the budget is never exceeded."
         actions={
-          <Button variant="outline" size="sm" onClick={() => setSettings({ ...DEFAULT_SETTINGS })}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSettings({ ...DEFAULT_SETTINGS });
+              setRiskPct(0);
+              setUncertaintyPct(0);
+            }}
+          >
             <RotateCcw className="size-3.5" /> Reset rules
           </Button>
         }
@@ -152,8 +164,39 @@ function ExtractionOptimiser() {
                 onValueChange={(v) => setBudgetPct(v[0] ?? 80)}
               />
               <p className="mt-1.5 text-[10px] text-muted-foreground">
-                Annual budget: {Math.round(budget)} MCM (demo sustainable yield{" "}
+                Fixed budget: {Math.round(fixedBudget)} MCM (demo sustainable yield{" "}
                 {region.sustainableYield} MCM × {budgetPct}%)
+              </p>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground">Forecast risk (scenario)</span>
+                <span className="font-mono text-xs text-primary">{riskPct}%</span>
+              </div>
+              <Slider
+                value={[riskPct]}
+                min={0}
+                max={100}
+                step={5}
+                onValueChange={(v) => setRiskPct(v[0] ?? 0)}
+              />
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground">Forecast uncertainty (scenario)</span>
+                <span className="font-mono text-xs text-primary">{uncertaintyPct}%</span>
+              </div>
+              <Slider
+                value={[uncertaintyPct]}
+                min={0}
+                max={100}
+                step={5}
+                onValueChange={(v) => setUncertaintyPct(v[0] ?? 0)}
+              />
+              <p className="mt-1.5 text-[10px] text-muted-foreground">
+                Risk-adjusted budget: {Math.round(budget)} MCM. Experimental rule, not validated.
               </p>
             </div>
 
@@ -226,7 +269,7 @@ function ExtractionOptimiser() {
               value={Math.round(budget)}
               unit="MCM"
               icon={Droplets}
-              hint={`${budgetPct}% of demo yield`}
+              hint={`${Math.round(factor * 100)}% of fixed budget`}
             />
             <StatCard
               label="Allocated"
@@ -250,6 +293,17 @@ function ExtractionOptimiser() {
               tone={optimised.compliant ? "good" : "danger"}
               hint={`overshoot ${Math.round(optimised.overshoot)} MCM`}
             />
+          </div>
+
+          <div className="mt-3 rounded-lg border border-border/70 bg-card/70 p-3 text-xs">
+            <p>
+              Fixed budget: {Math.round(fixed.total)} MCM allocated,{" "}
+              {Math.round(fixed.totalUnmet)} MCM unmet
+            </p>
+            <p>
+              Risk-adjusted: {Math.round(optimised.total)} MCM allocated,{" "}
+              {Math.round(optimised.totalUnmet)} MCM unmet
+            </p>
           </div>
 
           <div className="mt-3 space-y-2">
