@@ -1,14 +1,25 @@
-# Welcome to your Lovable project
+# Aquifer Pulse
+
+Implement this redesign in full: landing page, login, signup and all seven screens.
+
+Use Lovable Cloud for real sign-in. The attached image is a style reference only (an alpine spa site). Take its glassy, frosted, soft-depth look and airy blue-mist palette, not its content.
+
+Important requirements:
+- Preserve all existing Aquifer Pulse functionality and forecasting logic.
+- Do not replace real project data structures or optimiser calculations with dummy implementations.
+- Ensure all seven screens are redesigned consistently.
+- Make the landing page, login and signup fully functional.
+- Run the existing optimiser tests after implementation and fix any issues.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/05aef240-5741-4bab-bd98-07d715c30f77).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +31,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
