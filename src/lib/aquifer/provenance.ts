@@ -1,4 +1,3 @@
-
 export type DataProvenance = "synthetic" | "observed" | "derived";
 
 export interface ProvenanceMetadata {
@@ -37,7 +36,7 @@ export function provenanceColumns(value: ProvenanceMetadata) {
     source_agency:
       value.provenance === "synthetic"
         ? "Aquifer Pulse synthetic simulator"
-        : value.sourceAgency ?? null,
+        : (value.sourceAgency ?? null),
     quality_flag: value.qualityFlag ?? null,
   };
 }
