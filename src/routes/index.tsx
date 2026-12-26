@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDownRight,
@@ -76,6 +76,7 @@ function ForecastLine({ snapshot }: { snapshot: StationSnapshot }) {
 
 function LandingPage() {
   const snapshots = useMemo(() => allSnapshots(), []);
+  const pageRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapLayer, setMapLayer] = useState<LayerId>("stress");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -85,8 +86,29 @@ function LandingPage() {
   const networkRisk = Math.round(snapshots.reduce((sum, item) => sum + item.risk.score, 0) / snapshots.length);
   const averageDemandYield = Math.round(snapshots.reduce((sum, item) => sum + item.demandTotal / item.region.sustainableYield, 0) / snapshots.length * 100);
 
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    const sections = page.querySelectorAll<HTMLElement>(".scroll-reveal");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      sections.forEach((section) => section.classList.add("is-visible"));
+      return;
+    }
+    page.dataset["revealsReady"] = "true";
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.14, rootMargin: "0px 0px -7% 0px" });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="public-site">
+    <div className="public-site" ref={pageRef}>
       <header className="public-header">
         <Link to="/" className="brand-lockup public-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link>
         <button className="public-mobile-menu" type="button" aria-label={mobileMenu ? "Close navigation" : "Open navigation"} onClick={() => setMobileMenu((open) => !open)}>{mobileMenu ? <span aria-hidden="true">×</span> : <Menu />}</button>
@@ -120,7 +142,7 @@ function LandingPage() {
           <div className="hero-bottom-rule"><span>01 / AQUIFER PULSE</span><span>MONITOR · FORECAST · DECIDE</span><span>SCROLL TO EXPLORE ↓</span></div>
         </section>
 
-        <section className="landing-container challenge-section">
+        <section className="landing-container challenge-section scroll-reveal">
           <div className="section-intro"><span className="eyebrow">THE CHALLENGE</span><h2>Water risk rarely arrives<br /><em>all at once.</em></h2><p>Signals appear across depth, demand, and climate. The difficult part is seeing how they connect—and what to do next.</p></div>
           <div className="challenge-grid">
             <article className="challenge-card challenge-blue"><span className="challenge-index">01 — LEVELS</span><div className="challenge-icon"><TrendingDown /></div><h3>Declining groundwater</h3><p>Longer-term water-level trends can hide in thousands of monthly observations.</p><div className="challenge-trace"><svg viewBox="0 0 240 48"><path d="M0 13 C26 18 42 10 66 23 S100 17 124 29 160 21 183 37 215 27 240 42" /></svg><span>Long-horizon signals</span></div></article>
@@ -129,29 +151,29 @@ function LandingPage() {
           </div>
         </section>
 
-        <section className="pipeline-section" id="pipeline">
+        <section className="pipeline-section scroll-reveal" id="pipeline">
           <div className="landing-container"><div className="section-intro section-intro-centered"><span className="eyebrow">THE INTELLIGENCE PIPELINE</span><h2>From signal to <em>smarter decisions.</em></h2><p>A clear path through a complex water system—built to keep every step connected.</p></div>
             <div className="pipeline-steps">{[{ label: "Monitor", icon: Radio }, { label: "Forecast", icon: Activity }, { label: "Assess", icon: ShieldCheck }, { label: "Simulate", icon: SlidersHorizontal }, { label: "Optimise", icon: Droplets }].map((step, index) => { const Icon = step.icon; return <div className="pipeline-step" key={step.label}><span className="pipeline-node"><Icon /></span><span className="pipeline-number">0{index + 1}</span><strong>{step.label}</strong>{index < 4 ? <span className="pipeline-connector"><i /></span> : null}</div>; })}</div>
           </div>
         </section>
 
-        <section className="landing-container platform-section" id="platform">
+        <section className="landing-container platform-section scroll-reveal" id="platform">
           <div className="section-intro"><span className="eyebrow">EXPLORE THE PLATFORM</span><h2>Every lens.<br /><em>One water picture.</em></h2><p>Move from network-wide patterns to station-level detail without losing the thread.</p><Link to="/command-centre" className="text-link">Enter the command centre <ArrowRight /></Link></div>
           <div className="feature-grid">{FEATURES.map((feature) => { const Icon = feature.icon; return <Link to={feature.to} className="feature-card" key={feature.title}><div className="feature-card-top"><span className="feature-icon"><Icon /></span><span className="feature-metric">{feature.metric}</span></div><MiniVisual kind={feature.visual} networkRisk={networkRisk} /><div className="feature-card-copy"><h3>{feature.title}</h3><p>{feature.description}</p></div><span className="feature-arrow"><ArrowRight /></span></Link>; })}</div>
         </section>
 
-        <section className="map-preview-section">
+        <section className="map-preview-section scroll-reveal">
           <div className="landing-container map-preview-layout"><div className="map-preview-copy"><span className="eyebrow">A CLOSER LOOK</span><h2>See the network.<br /><em>Read the signal.</em></h2><p>Explore station points on the India map, switch between modelled layers, and open the real forecast and risk context for each location.</p><div className="map-preview-stats"><span><b>{snapshots.length}</b><small>station points</small></span><span><b>{critical + high}</b><small>high / critical demo bands</small></span></div><p className="map-disclaimer"><ShieldCheck /> Values shown are generated demo outputs at station coordinates—not district averages or official CGWB classifications.</p><Link to="/aquifer-intelligence" className="button-primary">Open Aquifer Intelligence <ArrowRight /></Link></div>
             <div className="map-preview-panel"><div className="map-preview-panel-head"><span><Globe2 /> REGIONAL INTELLIGENCE</span><span className="mono-label">28 LOCATIONS</span></div><IndiaMap snapshots={snapshots} layer={mapLayer} onLayerChange={setMapLayer} selectedId={selected?.region.id ?? null} onSelect={setSelectedId} className="preview-map" /></div>
           </div>
         </section>
 
-        <section className="landing-container why-section">
+        <section className="landing-container why-section scroll-reveal">
           <div className="section-intro"><span className="eyebrow">WHY AQUIFER PULSE</span><h2>See the future<br /><em>with the limits in view.</em></h2><p>Useful intelligence is not just a forecast. It is an honest account of uncertainty, evidence, and trade-offs.</p></div>
           <div className="why-list">{[{icon: Sparkles, title: "Predictive by design", text: "Explore 6–36 month forecasts using the supplied model engine."}, {icon: Layers3, title: "Uncertainty-aware", text: "Read calibrated prediction intervals alongside the forecast path."}, {icon: Beaker, title: "Explainable signals", text: "Inspect risk contributors, model notes, and held-out comparisons."}, {icon: BarChart3, title: "Decisions with constraints", text: "Compare a budget-aware allocation with proportional and unrestricted strategies."}].map((item) => { const Icon = item.icon; return <article className="why-item" key={item.title}><span><Icon /></span><div><h3>{item.title}</h3><p>{item.text}</p></div><Check className="why-check" /></article>; })}</div>
         </section>
 
-        <section className="final-cta-section water-field"><div className="cta-contours" aria-hidden="true" /><div className="landing-container final-cta"><span className="eyebrow">A CLEARER VIEW STARTS HERE</span><h2>Better intelligence.<br /><em>Smarter water decisions.</em></h2><p>Step into the connected groundwater workspace.</p><Link to="/command-centre" className="button-primary button-large">Enter AQUIFER PULSE <ArrowRight /></Link><span className="final-cta-note"><span className="status-dot" /> Demonstration workspace · generated sample data</span></div></section>
+        <section className="final-cta-section water-field scroll-reveal"><div className="cta-contours" aria-hidden="true" /><div className="landing-container final-cta"><span className="eyebrow">A CLEARER VIEW STARTS HERE</span><h2>Better intelligence.<br /><em>Smarter water decisions.</em></h2><p>Step into the connected groundwater workspace.</p><Link to="/command-centre" className="button-primary button-large">Enter AQUIFER PULSE <ArrowRight /></Link><span className="final-cta-note"><span className="status-dot" /> Demonstration workspace · generated sample data</span></div></section>
       </main>
 
       <footer className="public-footer"><div className="landing-container footer-top"><Link to="/" className="brand-lockup public-brand"><span className="brand-mark"><Beaker /></span><span className="brand-copy"><span className="brand-name">AQUIFER PULSE</span><span className="brand-caption">Groundwater intelligence</span></span></Link><p>Know the water beneath.<br />Decide with greater clarity.</p><div className="footer-links"><Link to="/command-centre">Platform</Link><Link to="/aquifer-intelligence">Intelligence</Link><Link to="/research-observatory">Research</Link><Link to="/login">Sign in</Link></div></div><div className="landing-container footer-bottom"><span>© 2026 AQUIFER PULSE · FRONTEND DEMONSTRATION</span><span>All measurements, model outputs, and risk bands are generated from synthetic demo data. Not official groundwater observations or assessments.</span></div></footer>
