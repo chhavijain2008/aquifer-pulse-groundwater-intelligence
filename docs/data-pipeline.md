@@ -1,46 +1,81 @@
 # Aquifer Pulse data and intelligence pipeline
 
-## Database contract
+## Provenance contract
 
-The deployed Supabase schema is authoritative. The application maps to the existing ten tables; it does not create replacement domain tables. Supported provenance fields on ingestion tables are `source_agency`, `data_origin`, and `quality_flag`. `data_origin` is one of `synthetic`, `observed`, or `derived`. Synthetic records use `Aquifer Pulse Simulator` as the source agency unless explicitly supplied. Observed records require a nonblank source agency. Do not promote reconstructed or simulator values to observed.
+Every ingested or persisted record must use `data_origin`:
+- `synthetic`: simulator-generated demo values only.
+- `observed`: source measurements. Include a source agency/name/file.
+- `derived`: model output, reconstructed values or calculated indicators.
 
-## Supported CSV formats
+`processing_status` distinguishes `raw`, `cleaned`, `reconstructed` and `modelled`.
+Do not promote reconstructed monthly values to original observations. The report
+requires original CGWB observations for primary evaluation wherever possible.
 
-All dates use ISO `YYYY-MM-DD`. Numeric values must be finite; groundwater depth, rainfall, and resource volumes cannot be negative. The importer validates the whole file before inserting and uses insert-only operations (never upsert/overwrite).
+## Supabase integration
 
-- `monitoring_wells`: required `well_code,region_id,latitude,longitude`; optional `well_name,aquifer`.
-- `groundwater_observations`: required `well_id,observation_date,depth_m_bgl`; optional `measurement_method`.
-- `climate_observations`: required `region_id,observation_date`; optional `rainfall_mm,temperature_avg_c,temperature_min_c,temperature_max_c,humidity_pct,quality_flag`. At least one measurement is required.
-- `resource_assessments`: required `region_id,assessment_year`; optional `assessment_unit,annual_extractable_resource_mcm,total_extraction_mcm,extraction_stage_pct,official_category`.
+The browser uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+Never put a service-role key in a Vite variable or frontend bundle. For privileged
+bulk imports, run a trusted server/edge function with server-side credentials.
 
-`source_agency` is supplied through the import provenance argument, not as an arbitrary extra CSV field. Duplicate keys within a batch are rejected. Database uniqueness constraints, if configured, provide cross-import duplicate protection; imports fail rather than overwrite existing rows.
+Apply `supabase/migrations/202612260001_add_data_provenance.sql` only after
+checking the actual remote schema and taking a backup. It is additive and does
+not create the ten existing domain tables. It conditionally adds provenance
+columns and indexes. Existing RLS policies are not changed because the supplied
+repository contains no schema or policy definitions.
 
-## Forecast persistence
+## Ingestion interfaces
 
-Forecast runs and points are written through `persist_forecast_run_atomic(jsonb,jsonb)`. The PostgreSQL function validates the payload and inserts the run and every point in one transaction, so any point failure rolls back the run. It uses the actual schema fields: `horizon_months`, `created_at` default, `forecast_date`, `predicted_depth`, and `standard_deviation`. The RPC is executable only by `service_role`.
+`src/lib/aquifer/source-pipeline.ts` exposes validated ingestion and history
+retrieval functions for:
+- `monitoring_wells`
+- `groundwater_observations`
+- `climate_observations`
+- `resource_assessments`
 
-The browser Supabase client uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never put `SUPABASE_SERVICE_ROLE_KEY` in a Vite variable or browser bundle. `src/lib/aquifer/persist-forecast.server.ts` provides trusted TanStack Start server functions for atomic forecast persistence and insert-only source ingestion. They verify the caller JWT with the anon client, check the authenticated user ID against the server-only `AQUIFER_INGESTION_USER_IDS` allowlist, and use the server-only service-role client. Source imports are limited to the four ingestion tables and 5,000 rows per request. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `AQUIFER_INGESTION_USER_IDS` in the server runtime. The repository archive does not contain the service-role secret or an allowlisted user ID, so live persistence remains disabled until deployment configuration is supplied.
+CSV import adapters should map source files into these typed inputs. Keep the
+original file unchanged and retain source agency, file, station identifier,
+measurement date, units and quality flags. Do not seed observed records from
+simulator values.
 
-## Security and migrations
+### Expected CSV fields
 
-- RLS stays enabled on all ten tables.
-- `anon` and `authenticated` retain SELECT only on `regions` and `region_sector_demand`.
-- Browser roles lose all table privileges on the other eight tables and explicitly lose `TRUNCATE`, `TRIGGER`, and `REFERENCES` on all ten.
-- `service_role` receives table DML privileges and sequence access; its key remains server-only.
-- No public INSERT/UPDATE/DELETE policy is created. Raw observations remain restricted.
-- Migration `202612260001_add_data_provenance.sql` adds indexes only; the actual schema already supplies provenance columns.
-- Migration `202612260002_permissions_and_atomic_forecasts.sql` applies least-privilege grants and creates the atomic forecast RPC. Review the SQL against the target project's grants and policies, take a backup, and apply via Supabase migrations.
+Monitoring wells: `well_code,region_id,latitude,longitude,aquifer`
+Groundwater: `well_id,observation_date,groundwater_depth_m`
+Climate: `region_id,observation_date,rainfall_mm,temperature_c`
+Resource assessment: `region_id,assessment_year,annual_recharge_mcm,annual_extraction_mcm,annual_extractable_resource_mcm,extraction_stage_percent,extraction_category`
 
-The permission migration intentionally removes existing direct browser reads from the eight non-reference tables. If the dashboard needs selected historical views, expose them through authenticated, narrowly scoped RLS policies or safe server endpoints rather than granting broad public access.
+Dates use ISO `YYYY-MM-DD`. Groundwater depth is metres below ground level;
+rainfall is millimetres; resource volumes are MCM/year. Preserve additional
+source columns in the `parameters` or `metadata` JSON object.
 
-## Synthetic and observed modes
+## Intelligence persistence
 
-The existing simulator remains the demo source and must be labelled synthetic. The observed trend helper aggregates actual well observations to monthly means, sorts chronologically, reports missing months, and refuses to forecast with fewer than 24 distinct months. It does not silently fall back to synthetic values. The existing multi-model comparison page remains a synthetic demo page; it is not evidence of observed-data model performance.
+`src/lib/aquifer/intelligence-repository.ts` reuses the existing TypeScript
+forecast, evaluation and stress engines. It persists:
+- Forecast run metadata and forecast points (median plus lower/upper bounds).
+- MAE, RMSE, empirical coverage and existing recursive metrics.
+- Existing composite stress score, category and contributing indicators.
 
-## Configuration and verification
+Forecasts from the existing demo simulator are stored as `synthetic`, not as
+observed forecasts. Stress categories are project-defined and are not official
+CGWB categories.
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the browser. Configure `SUPABASE_SERVICE_ROLE_KEY` only in the trusted server runtime when that endpoint is implemented. Run `npm test` and `npm run build`. For live verification, test with a non-production Supabase project: inspect effective grants and RLS as `anon`, `authenticated`, and `service_role`; import valid and invalid CSVs; verify row counts and provenance; submit an invalid forecast point and confirm the RPC leaves no run; then submit a valid forecast and verify run/point history. Verify the existing 28-region dashboard separately.
+## Schema compatibility gate
 
-## Current integration boundaries
+The uploaded repository has no SQL migrations, schema dump, Supabase types or
+database policy definitions. Before deploying, compare the repository payload
+column names and foreign-key columns with the actual Supabase schema. In
+particular verify whether forecast run primary keys are `id`, and whether the
+existing forecast, evaluation and assessment timestamp/metric columns use the
+names expected by the repository. Do not run ingestion until this check passes.
 
-The reusable CSV parser/import adapter and trusted server insert endpoint are implemented, but no CSV upload screen is wired into the existing dashboard yet. The observed-data loader (`loadObservedMeasurementsForRegion`) reads region wells and only `data_origin = observed` measurements; the transparent 24-month-minimum trend baseline is implemented as a service helper, but the Forecast Lab UI still presents the existing synthetic model comparison. Do not interpret its demo charts as observed forecasts. Restricted history retrieval helpers use the same authenticated server allowlist; existing page-level history presentation still needs to be connected where not already present.
+## Setup
+
+1. Confirm existing tables and foreign keys in Supabase.
+2. Back up the project database.
+3. Review and apply the additive migration.
+4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. Ensure RLS grants authenticated users only the required select/insert access.
+6. Import verified source records using a trusted import process.
+7. Run the app's tests and build; test database writes against a non-production
+   Supabase project first.

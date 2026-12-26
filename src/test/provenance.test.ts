@@ -11,8 +11,6 @@ describe("data provenance", () => {
     expect(() => validateProvenance(observed)).not.toThrow();
   });
   it("accepts derived records", () => {
-    expect(() =>
-      validateProvenance({ provenance: "derived", processingStatus: "modelled" }),
-    ).not.toThrow();
+    expect(() => validateProvenance({ provenance: "derived", processingStatus: "modelled" })).not.toThrow();
   });
 });
