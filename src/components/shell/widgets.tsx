@@ -18,20 +18,56 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="page-heading flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-10 items-center justify-center rounded-lg bg-primary/15 ring-1 ring-primary/25">
-          <Icon className="size-5 text-primary" />
+    <div className="page-heading">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4">
+        <span className="page-heading-icon">
+          <Icon className="size-5" aria-hidden="true" />
         </span>
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            {title}
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{subtitle}</p>
+        <div className="min-w-[14rem] flex-1">
+          <h1>{title}</h1>
+          <p>{subtitle}</p>
         </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+/** Small trend line drawn from real series values; scales to its container. */
+export function Sparkline({
+  values,
+  color = "var(--color-chart-1)",
+  className,
+}: {
+  values: number[];
+  color?: string;
+  className?: string;
+}) {
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const points = values
+    .map(
+      (v, i) =>
+        `${((i / (values.length - 1)) * 100).toFixed(1)},${(28 - ((v - min) / span) * 24).toFixed(1)}`,
+    )
+    .join(" ");
+  return (
+    <svg
+      viewBox="0 0 100 30"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={cn("h-7 w-full", className)}
+    >
+      <polygon points={`0,30 ${points} 100,30`} fill={color} opacity="0.12" />
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
@@ -43,6 +79,8 @@ export function StatCard({
   tone = "default",
   hint,
   loading,
+  spark,
+  share,
 }: {
   label: string;
   value: string | number;
@@ -51,34 +89,43 @@ export function StatCard({
   tone?: "default" | "warn" | "danger" | "good";
   hint?: string;
   loading?: boolean;
+  /** A real time series to draw under the value. */
+  spark?: number[];
+  /** Fraction (0-1) of the network this value represents. */
+  share?: number;
 }) {
-  const toneCls =
-    tone === "danger"
-      ? "text-[--stress-critical]"
-      : tone === "warn"
-        ? "text-[--stress-high]"
-        : tone === "good"
-          ? "text-[--stress-low]"
-          : "text-foreground";
   return (
-    <div className="metric-card rounded-xl border border-border/70 bg-card/80 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+    <div className="metric-card" data-tone={tone}>
+      <div className="flex items-center gap-2">
+        <span className="metric-icon">
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <span className="text-[11px] font-semibold leading-tight text-muted-foreground">
           {label}
         </span>
-        <Icon className="size-4 text-muted-foreground" />
       </div>
       {loading ? (
         <Skeleton className="mt-2 h-8 w-20" />
       ) : (
-        <div className={cn("mt-1.5 font-display text-2xl font-bold tabular-nums", toneCls)}>
+        <div className="mt-1 text-[26px] font-bold leading-tight tracking-tight tabular-nums">
           {value}
           {unit ? (
             <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span>
           ) : null}
         </div>
       )}
-      {hint ? <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p> : null}
+      {spark ? <Sparkline values={spark} color="var(--tone)" className="mt-auto pt-1" /> : null}
+      {share !== undefined ? (
+        <div className="mt-auto pt-2" aria-hidden="true">
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${Math.round(share * 100)}%`, background: "var(--tone)" }}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -89,20 +136,20 @@ export function Section({
   children,
   actions,
   className,
+  id,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
-    <section className={cn("section-surface space-y-3", className)}>
+    <section id={id} className={cn("section-surface space-y-3", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-foreground">
-            {title}
-          </h2>
+          <h2>{title}</h2>
           {description ? (
             <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
           ) : null}
@@ -115,15 +162,16 @@ export function Section({
 }
 
 const levelBg: Record<RiskLevel, string> = {
-  Low: "bg-[--stress-low]/15 text-[--stress-low] border-[--stress-low]/30",
-  Moderate: "bg-[--stress-moderate]/15 text-[--stress-moderate] border-[--stress-moderate]/30",
-  High: "bg-[--stress-high]/15 text-[--stress-high] border-[--stress-high]/30",
-  Critical: "bg-[--stress-critical]/15 text-[--stress-critical] border-[--stress-critical]/30",
+  Low: "bg-stress-low/15 border-stress-low/40",
+  Moderate: "bg-stress-moderate/20 border-stress-moderate/50",
+  High: "bg-stress-high/18 border-stress-high/50",
+  Critical: "bg-stress-critical/14 border-stress-critical/45",
 };
 
 export function RiskBadge({ level, className }: { level: RiskLevel; className?: string }) {
   return (
-    <Badge variant="outline" className={cn("font-medium", levelBg[level], className)}>
+    <Badge variant="outline" className={cn("gap-1.5 font-semibold", levelBg[level], className)}>
+      <span className="size-2 rounded-full" style={{ background: RISK_COLOR[level] }} />
       {level}
     </Badge>
   );
@@ -132,7 +180,7 @@ export function RiskBadge({ level, className }: { level: RiskLevel; className?: 
 export function SimulatedNote({ children }: { children?: ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-      <span className="mt-px size-1.5 shrink-0 rounded-full bg-primary/60" />
+      <span className="mt-[5px] size-1.5 shrink-0 rounded-full bg-primary/60" />
       {children ??
         "All values on this screen are computed from the simulated demo dataset — not observed measurements."}
     </p>

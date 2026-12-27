@@ -80,6 +80,10 @@ function ForecastLab() {
     message?: string;
   }>({ state: "idle" });
 
+  // Forecast figures can round differently on the server, so print them after mount only.
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => setIsClient(true), []);
+
   const region = REGIONS.find((r) => r.id === regionId)!;
   const series = getSeries(regionId);
   const ev = evaluate(regionId, modelId);
@@ -217,49 +221,11 @@ function ForecastLab() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard
-          label="One-step MAE"
-          value={m.mae.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="held-out test months"
-        />
-        <StatCard
-          label="One-step RMSE"
-          value={m.rmse.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="held-out test months"
-        />
-        <StatCard
-          label="90% coverage"
-          value={`${Math.round(m.coverage * 100)}%`}
-          icon={Activity}
-          hint="conformal interval"
-        />
-        <StatCard
-          label="24-mo recur. MAE"
-          value={m.recMae.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="recursive trajectory"
-        />
-        <StatCard
-          label="24-mo recur. RMSE"
-          value={m.recRmse.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="recursive trajectory"
-        />
-        <StatCard label="Train months" value={ev.nTrain} icon={Activity} hint="of 204 total" />
-      </div>
-
       <Section
         title="Forecast vs history"
         description={`${region.name}, ${region.state} — solid: observed (simulated); dashed: ${horizon}-month forecast with 90% prediction interval`}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Select value={modelId} onValueChange={(v) => setModelId(v as ModelId)}>
               <SelectTrigger className="w-56">
                 <SelectValue />
@@ -302,28 +268,24 @@ function ForecastLab() {
                 <ReTooltip
                   contentStyle={tooltipStyle}
                   formatter={(v: unknown, name: string) => [
-                    v == null ? "—" : `${Number(v).toFixed(1)} m`,
+                    v == null
+                      ? "—"
+                      : Array.isArray(v)
+                        ? `${v.map((x) => Number(x).toFixed(1)).join(" – ")} m`
+                        : `${Number(v).toFixed(1)} m`,
                     name,
                   ]}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   isAnimationActive={false}
-                  dataKey="lo"
-                  name="90% lower"
+                  dataKey={(d: { lo?: number; hi?: number }) =>
+                    d.lo === undefined ? null : [d.lo, d.hi]
+                  }
+                  name="90% interval"
                   stroke="none"
                   fill={MODEL_COLORS[modelId]}
-                  fillOpacity={0.12}
-                  connectNulls
-                />
-                <Area
-                  isAnimationActive={false}
-                  dataKey="hi"
-                  name="90% upper"
-                  stroke="none"
-                  fill={MODEL_COLORS[modelId]}
-                  fillOpacity={0.12}
-                  connectNulls
+                  fillOpacity={0.18}
                 />
                 <Area
                   isAnimationActive={false}
@@ -355,6 +317,80 @@ function ForecastLab() {
         </div>
       </Section>
 
+      <Section
+        title="Risk projection timeline"
+        description={`Central forecast against the ${region.criticalDepth} m demo critical depth, with the same calendar month in the latest observed year for comparison`}
+      >
+        <ol className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {(isClient ? fc : [])
+            .filter((_, i) => (i + 1) % 6 === 0)
+            .map((point, i) => {
+              const months = (i + 1) * 6;
+              const lastYear = series.depth[n - 12 + ((months - 1) % 12)] ?? 0;
+              const beyond = point.mean >= region.criticalDepth;
+              return (
+                <li
+                  key={point.date}
+                  className={`rounded-xl border border-t-4 border-border bg-background p-3 ${beyond ? "border-t-stress-critical" : "border-t-stress-low"}`}
+                >
+                  <span className="text-[11px] font-semibold text-muted-foreground">
+                    +{months} months · {point.date}
+                  </span>
+                  <span className="mt-1 block text-xl font-bold tabular-nums">
+                    {point.mean.toFixed(1)} m
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    {point.mean - lastYear >= 0 ? "+" : ""}
+                    {(point.mean - lastYear).toFixed(1)} m vs same month observed
+                  </span>
+                  <span className="mt-1 block text-[11px] font-semibold">
+                    {beyond ? "Beyond critical depth" : "Within critical depth"}
+                  </span>
+                </li>
+              );
+            })}
+        </ol>
+      </Section>
+
+      <h2 className="pt-2 text-sm font-bold">Model skill on held-out months</h2>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <StatCard
+          label="One-step MAE"
+          value={m.mae.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="held-out test months"
+        />
+        <StatCard
+          label="One-step RMSE"
+          value={m.rmse.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="held-out test months"
+        />
+        <StatCard
+          label="90% coverage"
+          value={`${Math.round(m.coverage * 100)}%`}
+          icon={Activity}
+          hint="conformal interval"
+        />
+        <StatCard
+          label="24-mo recur. MAE"
+          value={m.recMae.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="recursive trajectory"
+        />
+        <StatCard
+          label="24-mo recur. RMSE"
+          value={m.recRmse.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="recursive trajectory"
+        />
+        <StatCard label="Train months" value={ev.nTrain} icon={Activity} hint="of 204 total" />
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-2">
         <Section
           title="Held-out test months"
@@ -375,28 +411,24 @@ function ForecastLab() {
                   <ReTooltip
                     contentStyle={tooltipStyle}
                     formatter={(v: unknown, name: string) => [
-                      v == null ? "—" : `${Number(v).toFixed(1)} m`,
+                      v == null
+                        ? "—"
+                        : Array.isArray(v)
+                          ? `${v.map((x) => Number(x).toFixed(1)).join(" – ")} m`
+                          : `${Number(v).toFixed(1)} m`,
                       name,
                     ]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Area
                     isAnimationActive={false}
-                    dataKey="lo"
-                    name="90% lower"
+                    dataKey={(d: { lo?: number; hi?: number }) =>
+                      d.lo === undefined ? null : [d.lo, d.hi]
+                    }
+                    name="90% interval"
                     stroke="none"
                     fill={MODEL_COLORS[modelId]}
-                    fillOpacity={0.12}
-                    connectNulls
-                  />
-                  <Area
-                    isAnimationActive={false}
-                    dataKey="hi"
-                    name="90% upper"
-                    stroke="none"
-                    fill={MODEL_COLORS[modelId]}
-                    fillOpacity={0.12}
-                    connectNulls
+                    fillOpacity={0.18}
                   />
                   <Area
                     isAnimationActive={false}

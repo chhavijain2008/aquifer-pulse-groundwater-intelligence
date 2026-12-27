@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  UserRound,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ import { PreferencesProvider, usePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
 import appCss from "../styles.css?url";
+import workspaceCss from "../workspace.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function Brand({ compact = false }: { compact?: boolean }) {
@@ -142,13 +144,15 @@ function SidebarAccount({
   onSettings?: (() => void) | undefined;
   onNavigate?: (() => void) | undefined;
 }) {
-  const { status, displayName, initials } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === "signedIn";
   return (
     <div className="sidebar-account">
-      <span className="account-avatar">{initials}</span>
+      <span className="account-avatar">
+        <UserRound aria-hidden="true" />
+      </span>
       <span className="account-copy">
-        <strong>{signedIn ? displayName : "Demo workspace"}</strong>
+        <strong>{signedIn ? "Workspace account" : "Guest workspace"}</strong>
         <small>
           {status === "loading" ? "Checking session…" : signedIn ? "Signed in" : "Not signed in"}
         </small>
@@ -174,41 +178,44 @@ function SidebarAccount({
 }
 
 function CollapsedAccount({ onSettings }: { onSettings?: (() => void) | undefined }) {
-  const { status, displayName, initials } = useAuth();
+  const { status } = useAuth();
   if (status === "signedIn")
     return (
       <AccountMenu onSettings={() => onSettings?.()}>
         <button
           type="button"
-          title={displayName}
+          title="Account"
           aria-label="Open account menu"
-          className="collapsed-account border-0 bg-transparent"
+          className="collapsed-account"
         >
-          <span>{initials}</span>
+          <UserRound aria-hidden="true" />
         </button>
       </AccountMenu>
     );
   return (
-    <Link to="/login" title="Demo workspace · Sign in" className="collapsed-account">
-      <span>AP</span>
+    <Link to="/login" title="Sign in" aria-label="Sign in" className="collapsed-account">
+      <UserRound aria-hidden="true" />
     </Link>
   );
 }
 
 function TopbarAccount({ onSettings }: { onSettings: () => void }) {
-  const { status, displayName, initials } = useAuth();
+  const { status } = useAuth();
   if (status === "signedIn")
     return (
       <AccountMenu onSettings={onSettings}>
         <button type="button" className="topbar-account" aria-label="Account menu">
-          <span className="account-avatar">{initials}</span>
-          <span className="max-w-32 truncate">{displayName}</span>
+          <span className="account-avatar">
+            <UserRound aria-hidden="true" />
+          </span>
         </button>
       </AccountMenu>
     );
   return (
     <Link to="/login" className="topbar-account">
-      <span className="account-avatar">AP</span>
+      <span className="account-avatar">
+        <UserRound aria-hidden="true" />
+      </span>
       <span>Sign in</span>
     </Link>
   );
@@ -241,18 +248,11 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { preferences } = usePreferences();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const current = NAV.find((item) => item.to === pathname) ?? NAV[0]!;
-  const Icon = current.icon;
   const navigate = useNavigate();
 
   return (
     <div className="dashboard-shell">
-      <aside
-        className={cn(
-          "dashboard-sidebar topo-texture",
-          collapsed ? "dashboard-sidebar-collapsed" : "",
-        )}
-      >
+      <aside className={cn("dashboard-sidebar", collapsed ? "dashboard-sidebar-collapsed" : "")}>
         <div className="sidebar-head">
           <Brand compact={collapsed} />
           <button
@@ -306,10 +306,6 @@ function DashboardShell({ children }: { children: ReactNode }) {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <p className="topbar-page-title" aria-hidden="true">
-              <Icon />
-              {current.label}
-            </p>
           </div>
           <div className="topbar-actions">
             <GlobalSearch onSettings={() => setSettingsOpen(true)} />
@@ -420,6 +416,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: workspaceCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { usePreferences } from "@/lib/preferences";
 import { stationParam } from "@/lib/aquifer/station-search";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CloudRain, Info, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 import {
   Area,
@@ -73,6 +73,10 @@ function ScenarioSimulator() {
     void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const [scenario, setScenario] = useState<Scenario>({ ...BASELINE_SCENARIO });
   const [activePreset, setActivePreset] = useState<string>("baseline");
+
+  // Forecast figures can round differently on the server, so print them after mount only.
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => setIsClient(true), []);
 
   const region = REGIONS.find((r) => r.id === regionId)!;
   const drivers = useMemo(() => toDrivers(region, scenario), [region, scenario]);
@@ -156,9 +160,38 @@ function ScenarioSimulator() {
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div
+        role="status"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#08304a] px-5 py-4 text-white"
+      >
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7fe3e4]">
+            Scenario outcome · {region.name}
+          </p>
+          <p className="mt-1 text-lg font-bold">
+            {simRisk.score === baseRisk.score
+              ? "Risk score unchanged from baseline"
+              : `Risk score ${simRisk.score > baseRisk.score ? "rises" : "falls"} by ${Math.abs(Math.round((simRisk.score - baseRisk.score) * 10) / 10)} points`}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <span>
+            Baseline <strong className="text-xl tabular-nums">{baseRisk.score}</strong>
+          </span>
+          <span aria-hidden="true">→</span>
+          <span>
+            Scenario <strong className="text-xl tabular-nums">{simRisk.score}</strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-3">
         {/* controls */}
-        <Section title="Scenario parameters" description={`${region.name}, ${region.state}`}>
+        <Section
+          title="Scenario parameters"
+          description={`${region.name}, ${region.state}`}
+          className="xl:sticky xl:top-20"
+        >
           <div className="space-y-5 rounded-xl border border-border/70 bg-card/70 p-4">
             <div>
               <Select value={regionId} onValueChange={setRegionId}>
@@ -231,7 +264,7 @@ function ScenarioSimulator() {
           description="Baseline vs scenario, same station and model"
           className="xl:col-span-2"
         >
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
             <StatCard
               label="Risk score"
               value={simRisk.score}
@@ -247,13 +280,13 @@ function ScenarioSimulator() {
               }
               hint={`baseline ${baseRisk.score}`}
             />
-            <div className="rounded-xl border border-border/70 bg-card/80 p-4">
+            <div className="metric-card">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   Risk category
                 </span>
               </div>
-              <div className="mt-2 flex items-center gap-2">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <RiskBadge level={baseRisk.level} />
                 <span className="text-muted-foreground">→</span>
                 <RiskBadge level={simRisk.level} />
@@ -262,10 +295,13 @@ function ScenarioSimulator() {
             </div>
             <StatCard
               label="Forecast 24-mo"
+              loading={!isClient}
               value={(simFc[simFc.length - 1]?.mean ?? 0).toFixed(1)}
               unit="m"
               icon={Waves}
-              hint={`baseline ${(baseFc[baseFc.length - 1]?.mean ?? 0).toFixed(1)} m`}
+              {...(isClient
+                ? { hint: `baseline ${(baseFc[baseFc.length - 1]?.mean ?? 0).toFixed(1)} m` }
+                : {})}
             />
             <StatCard
               label="Budget balance"
@@ -294,26 +330,23 @@ function ScenarioSimulator() {
                   <YAxis tick={{ fontSize: 10 }} width={38} unit=" m" />
                   <ReTooltip
                     contentStyle={tooltipStyle}
-                    formatter={(v: unknown, name: string) => [`${Number(v).toFixed(1)} m`, name]}
+                    formatter={(v: unknown, name: string) => [
+                      Array.isArray(v)
+                        ? `${v.map((x) => Number(x).toFixed(1)).join(" – ")} m`
+                        : `${Number(v).toFixed(1)} m`,
+                      name,
+                    ]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Area
                     isAnimationActive={false}
-                    dataKey="simLo"
-                    name="Scenario 90% lower"
+                    dataKey={(d: { simLo?: number; simHi?: number }) =>
+                      d.simLo === undefined ? null : [d.simLo, d.simHi]
+                    }
+                    name="Scenario 90% interval"
                     stroke="none"
                     fill="var(--color-chart-4)"
-                    fillOpacity={0.08}
-                    connectNulls
-                  />
-                  <Area
-                    isAnimationActive={false}
-                    dataKey="simHi"
-                    name="Scenario 90% upper"
-                    stroke="none"
-                    fill="var(--color-chart-4)"
-                    fillOpacity={0.08}
-                    connectNulls
+                    fillOpacity={0.18}
                   />
                   <Area
                     isAnimationActive={false}

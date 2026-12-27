@@ -38,11 +38,7 @@ import {
   type OptimiserSettings,
   type StrategyResult,
 } from "@/lib/aquifer/optimiser";
-import {
-  extractionBudget,
-  scenarioDemand,
-  BASELINE_SCENARIO,
-} from "@/lib/aquifer/scenario";
+import { extractionBudget, scenarioDemand, BASELINE_SCENARIO } from "@/lib/aquifer/scenario";
 import {
   Select,
   SelectContent,
@@ -106,6 +102,22 @@ function ExtractionOptimiser() {
   }));
 
   const util = budget > 0 ? optimised.total / budget : 0;
+  const totalDemand = SECTORS.reduce((a, s) => a + demand[s], 0);
+  const yieldShare = region.sustainableYield > 0 ? optimised.total / region.sustainableYield : 0;
+  const recommendations = [
+    ...SECTORS.filter((s) => Math.round(optimised.unmet[s]) > 0).map(
+      (s) =>
+        `${SECTOR_LABEL[s]}: plan for ${Math.round(optimised.unmet[s])} MCM of unmet demand (supply capped at ${Math.round(optimised.allocation[s])} MCM).`,
+    ),
+    ...(Math.round(optimised.totalUnmet) === 0
+      ? ["The budget covers all scenario demand; no sector needs to be curtailed."]
+      : []),
+    ...(totalDemand > region.sustainableYield
+      ? [
+          `Unrestricted demand exceeds the demo sustainable yield by ${Math.round(totalDemand - region.sustainableYield)} MCM.`,
+        ]
+      : []),
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-6">
@@ -128,7 +140,38 @@ function ExtractionOptimiser() {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Section
+          title="Sustainable extraction indicator"
+          description="Optimised allocation as a share of the demo sustainable yield"
+        >
+          <p className="text-4xl font-bold tabular-nums">
+            {Math.round(yieldShare * 100)}%
+            <span className="ml-2 text-xs font-medium text-muted-foreground">
+              {Math.round(optimised.total)} of {region.sustainableYield} MCM/yr
+            </span>
+          </p>
+          <div className="h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div
+              className={`h-full rounded-full transition-all ${yieldShare > 1 ? "bg-stress-critical" : yieldShare > 0.8 ? "bg-stress-moderate" : "bg-stress-low"}`}
+              style={{ width: `${Math.min(100, yieldShare * 100)}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Unrestricted demand would be {Math.round((totalDemand / region.sustainableYield) * 100)}
+            % of yield.
+          </p>
+        </Section>
+        <Section title="Recommendations" description="Derived from the current optimiser output">
+          <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-relaxed marker:text-primary">
+            {recommendations.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </Section>
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-3">
         {/* controls */}
         <Section title="Inputs & constraints" description={`${region.name}, ${region.state}`}>
           <div className="space-y-5 rounded-xl border border-border/70 bg-card/70 p-4">
@@ -184,7 +227,9 @@ function ExtractionOptimiser() {
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">Forecast risk (scenario)</span>
+                <span className="text-xs font-medium text-foreground">
+                  Forecast risk (scenario)
+                </span>
                 <span className="font-mono text-xs text-primary">{riskPct}%</span>
               </div>
               <Slider
@@ -198,7 +243,9 @@ function ExtractionOptimiser() {
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">Forecast uncertainty (scenario)</span>
+                <span className="text-xs font-medium text-foreground">
+                  Forecast uncertainty (scenario)
+                </span>
                 <span className="font-mono text-xs text-primary">{uncertaintyPct}%</span>
               </div>
               <Slider
@@ -276,7 +323,7 @@ function ExtractionOptimiser() {
           description="Live output of the existing optimiser"
           className="xl:col-span-2"
         >
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
             <StatCard
               label="Budget"
               value={Math.round(budget)}
@@ -310,8 +357,8 @@ function ExtractionOptimiser() {
 
           <div className="mt-3 rounded-lg border border-border/70 bg-card/70 p-3 text-xs">
             <p>
-              Fixed budget: {Math.round(fixed.total)} MCM allocated,{" "}
-              {Math.round(fixed.totalUnmet)} MCM unmet
+              Fixed budget: {Math.round(fixed.total)} MCM allocated, {Math.round(fixed.totalUnmet)}{" "}
+              MCM unmet
             </p>
             <p>
               Risk-adjusted: {Math.round(optimised.total)} MCM allocated,{" "}
@@ -337,7 +384,7 @@ function ExtractionOptimiser() {
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-[--stress-low]" : pct >= 50 ? "bg-[--stress-moderate]" : "bg-[--stress-high]"}`}
+                      className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-stress-low" : pct >= 50 ? "bg-stress-moderate" : "bg-stress-high"}`}
                       style={{ width: `${Math.min(100, pct)}%` }}
                     />
                   </div>
@@ -449,9 +496,9 @@ function StrategyRow({ st }: { st: StrategyResult }) {
       <td className="px-3 py-2 text-right font-mono">{Math.round(st.total)}</td>
       <td className="px-3 py-2 text-right">
         {st.compliant ? (
-          <span className="text-[--stress-low]">yes</span>
+          <span className="text-stress-low">yes</span>
         ) : (
-          <span className="text-[--stress-critical]">no (+{Math.round(st.overshoot)})</span>
+          <span className="text-stress-critical">no (+{Math.round(st.overshoot)})</span>
         )}
       </td>
     </tr>
