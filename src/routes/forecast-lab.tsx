@@ -1,6 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
-import { useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth/auth-context";
+import { usePreferences } from "@/lib/preferences";
+import { stationParam } from "@/lib/aquifer/station-search";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Activity } from "lucide-react";
 import {
   Area,
@@ -23,7 +28,14 @@ import {
 } from "@/components/shell/widgets";
 import { MODELS, evaluate, forecast, type ModelId } from "@/lib/aquifer/models";
 import { REGIONS, getSeries } from "@/lib/aquifer/data";
-import { BASELINE_DRIVERS, DEFAULT_HORIZON } from "@/lib/aquifer/app-data";
+import { BASELINE_DRIVERS } from "@/lib/aquifer/app-data";
+import { fetchRegions } from "@/lib/aquifer/regions-repository";
+import {
+  persistForecastRun,
+  persistModelEvaluation,
+  persistStressAssessment,
+} from "@/lib/aquifer/intelligence-repository";
+import { assessRisk } from "@/lib/aquifer/risk";
 import {
   Select,
   SelectContent,
@@ -34,7 +46,12 @@ import {
 import { Slider } from "@/components/ui/slider";
 
 export const Route = createFileRoute("/forecast-lab")({
-  head: () => pageMeta('Forecast Lab — AQUIFER PULSE', 'Compare the supplied groundwater forecasting models, prediction intervals, and held-out evaluation metrics.'),
+  head: () =>
+    pageMeta(
+      "Forecast Lab — AQUIFER PULSE",
+      "Compare the supplied groundwater forecasting models, prediction intervals, and held-out evaluation metrics.",
+    ),
+  validateSearch: stationParam,
   component: ForecastLab,
 });
 
@@ -46,9 +63,22 @@ const MODEL_COLORS: Record<ModelId, string> = {
 };
 
 function ForecastLab() {
-  const [regionId, setRegionId] = useState(REGIONS[0]!.id);
-  const [modelId, setModelId] = useState<ModelId>("gbt");
-  const [horizon, setHorizon] = useState<number>(DEFAULT_HORIZON);
+  const { preferences } = usePreferences();
+  const { status } = useAuth();
+  const [modelChoice, setModelId] = useState<ModelId | null>(null);
+  const [horizonChoice, setHorizon] = useState<number | null>(null);
+  // The chosen station lives in the URL, so it survives a refresh and search can link to it.
+  const { station } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const regionId = station ?? preferences.defaultStation;
+  const setRegionId = (id: string) =>
+    void navigate({ search: { station: id }, replace: true, resetScroll: false });
+  const modelId: ModelId = modelChoice ?? preferences.defaultModel;
+  const horizon = horizonChoice ?? preferences.defaultHorizon;
+  const [save, setSave] = useState<{
+    state: "idle" | "saving" | "saved" | "error";
+    message?: string;
+  }>({ state: "idle" });
 
   const region = REGIONS.find((r) => r.id === regionId)!;
   const series = getSeries(regionId);
@@ -89,6 +119,55 @@ function ForecastLab() {
 
   const m = ev.metrics;
 
+  useEffect(() => setSave({ state: "idle" }), [regionId, modelId, horizon]);
+
+  async function saveIntelligenceResults() {
+    setSave({ state: "saving" });
+    let savedRun = "";
+    try {
+      const dbRegions = await fetchRegions();
+      const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
+      if (!dbRegion)
+        throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
+      const provenance = "synthetic" as const;
+      const runId = await persistForecastRun({
+        regionId: dbRegion.id,
+        modelId,
+        modelVersion: "aquifer-pulse-browser-model-v1",
+        issueDate: new Date().toISOString(),
+        horizonMonths: horizon,
+        points: fc,
+        provenance,
+      });
+      savedRun = runId;
+      await persistModelEvaluation({
+        regionId: dbRegion.id,
+        modelId,
+        modelVersion: "aquifer-pulse-browser-model-v1",
+        evaluation: ev,
+        dataOrigin: provenance,
+      });
+      const risk = assessRisk(regionId, modelId, horizon, BASELINE_DRIVERS);
+      await persistStressAssessment({
+        regionId: dbRegion.id,
+        assessment: risk,
+        provenance,
+      });
+      const message = `Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`;
+      setSave({ state: "saved", message });
+      toast.success(message);
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : "Could not persist intelligence results.";
+      // The three writes are separate, so say what did get through.
+      const message = savedRun
+        ? `Forecast run ${savedRun} was saved, but the rest failed: ${reason}`
+        : reason;
+      setSave({ state: "error", message });
+      toast.error(message);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-6">
       <PageHeader
@@ -112,6 +191,31 @@ function ForecastLab() {
           </div>
         }
       />
+
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {save.message ? (
+          <p
+            className={save.state === "error" ? "auth-error" : "auth-success"}
+            role={save.state === "error" ? "alert" : "status"}
+          >
+            {save.message}
+          </p>
+        ) : status === "signedOut" ? (
+          <p className="text-xs text-muted-foreground">
+            <Link to="/login" search={{ redirect: "/forecast-lab" }} className="underline">
+              Sign in
+            </Link>{" "}
+            to save results.
+          </p>
+        ) : null}
+        <Button
+          onClick={saveIntelligenceResults}
+          size="sm"
+          disabled={status !== "signedIn" || save.state === "saving"}
+        >
+          {save.state === "saving" ? "Saving…" : "Save forecast, evaluation & stress to Supabase"}
+        </Button>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard
@@ -203,7 +307,8 @@ function ForecastLab() {
                   ]}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Area isAnimationActive={false}
+                <Area
+                  isAnimationActive={false}
                   dataKey="lo"
                   name="90% lower"
                   stroke="none"
@@ -211,7 +316,8 @@ function ForecastLab() {
                   fillOpacity={0.12}
                   connectNulls
                 />
-                <Area isAnimationActive={false}
+                <Area
+                  isAnimationActive={false}
                   dataKey="hi"
                   name="90% upper"
                   stroke="none"
@@ -219,7 +325,8 @@ function ForecastLab() {
                   fillOpacity={0.12}
                   connectNulls
                 />
-                <Area isAnimationActive={false}
+                <Area
+                  isAnimationActive={false}
                   dataKey="actual"
                   name="Observed (sim)"
                   stroke="var(--color-chart-1)"
@@ -227,7 +334,8 @@ function ForecastLab() {
                   fill="none"
                   connectNulls
                 />
-                <Area isAnimationActive={false}
+                <Area
+                  isAnimationActive={false}
                   dataKey="forecast"
                   name="Forecast"
                   stroke={MODEL_COLORS[modelId]}
@@ -272,7 +380,8 @@ function ForecastLab() {
                     ]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="lo"
                     name="90% lower"
                     stroke="none"
@@ -280,7 +389,8 @@ function ForecastLab() {
                     fillOpacity={0.12}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="hi"
                     name="90% upper"
                     stroke="none"
@@ -288,14 +398,16 @@ function ForecastLab() {
                     fillOpacity={0.12}
                     connectNulls
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="actual"
                     name="Actual (sim)"
                     stroke="var(--color-chart-1)"
                     strokeWidth={2}
                     fill="none"
                   />
-                  <Area isAnimationActive={false}
+                  <Area
+                    isAnimationActive={false}
                     dataKey="predicted"
                     name="One-step predicted"
                     stroke={MODEL_COLORS[modelId]}

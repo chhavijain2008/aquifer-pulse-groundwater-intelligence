@@ -29,15 +29,27 @@ import { RISK_BANDS, RISK_LEVELS, RISK_WEIGHTS, RISK_MODEL_NOTE } from "@/lib/aq
 import { getSeries } from "@/lib/aquifer/data";
 
 export const Route = createFileRoute("/stress-intelligence")({
-  head: () => pageMeta('Stress Intelligence — AQUIFER PULSE', 'Inspect project-generated groundwater risk scores and their simulated station-level drivers.'),
+  head: () =>
+    pageMeta(
+      "Stress Intelligence — AQUIFER PULSE",
+      "Inspect project-generated groundwater risk scores and their simulated station-level drivers.",
+    ),
   component: StressIntelligence,
 });
 
 function StressIntelligence() {
   const snaps = useMemo(() => allSnapshots(), []);
-  const [filter, setFilter] = useState<string>("All");
+  const [filter, setFilter] = useState<string>("Priority");
 
-  const filtered = filter === "All" ? snaps : snaps.filter((s) => s.risk.level === filter);
+  const filtered = snaps
+    .filter((s) =>
+      filter === "All"
+        ? true
+        : filter === "Priority"
+          ? s.risk.level === "Critical" || s.risk.level === "High"
+          : s.risk.level === filter,
+    )
+    .sort((a, b) => b.risk.score - a.risk.score);
 
   const critical = snaps.filter((s) => s.risk.level === "Critical").length;
   const high = snaps.filter((s) => s.risk.level === "High").length;
@@ -59,10 +71,6 @@ function StressIntelligence() {
     level: s.risk.level,
     score: s.risk.score,
   }));
-
-  const priority = [...snaps]
-    .filter((s) => s.risk.level === "Critical" || s.risk.level === "High")
-    .sort((a, b) => b.risk.score - a.risk.score);
 
   // rainfall deficit analysis: worst anomalies
   const rainWorst = [...snaps]
@@ -206,7 +214,12 @@ function StressIntelligence() {
                     contentStyle={tooltipStyle}
                     formatter={(v: number) => [`${v}%`, "deficit"]}
                   />
-                  <Bar isAnimationActive={false} dataKey="deficit" fill="var(--color-chart-4)" radius={[0, 4, 4, 0]} />
+                  <Bar
+                    isAnimationActive={false}
+                    dataKey="deficit"
+                    fill="var(--color-chart-4)"
+                    radius={[0, 4, 4, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -215,7 +228,7 @@ function StressIntelligence() {
 
         <Section
           title="Priority regions"
-          description="Critical and High stations ranked by composite score"
+          description="Stations ranked by composite score"
           actions={
             <div className="flex items-center gap-2">
               <ListFilter className="size-3.5 text-muted-foreground" />
@@ -225,6 +238,7 @@ function StressIntelligence() {
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
                 aria-label="Filter by risk level"
               >
+                <option value="Priority">Critical &amp; High</option>
                 <option value="All">All levels</option>
                 {RISK_LEVELS.map((lv) => (
                   <option key={lv} value={lv}>
@@ -236,10 +250,10 @@ function StressIntelligence() {
           }
         >
           <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-border/70 bg-card/70 p-2">
-            {(filter === "All" ? priority : filtered).map((s) => (
+            {filtered.map((s) => (
               <StationRow key={s.region.id} snap={s} />
             ))}
-            {filter !== "All" && filtered.length === 0 ? (
+            {filtered.length === 0 ? (
               <p className="px-2 py-4 text-center text-xs text-muted-foreground">
                 No stations at this level.
               </p>
