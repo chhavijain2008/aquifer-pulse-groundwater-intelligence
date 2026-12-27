@@ -16,10 +16,10 @@ import { Route as ExtractionOptimiserRouteImport } from './routes/extraction-opt
 import { Route as ForecastLabRouteImport } from './routes/forecast-lab'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResearchObservatoryRouteImport } from './routes/research-observatory'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScenarioSimulatorRouteImport } from './routes/scenario-simulator'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StressIntelligenceRouteImport } from './routes/stress-intelligence'
-import { Route as SupabaseTestRouteImport } from './routes/supabase-test'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -56,6 +56,11 @@ const ResearchObservatoryRoute = ResearchObservatoryRouteImport.update({
   path: '/research-observatory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScenarioSimulatorRoute = ScenarioSimulatorRouteImport.update({
   id: '/scenario-simulator',
   path: '/scenario-simulator',
@@ -71,11 +76,6 @@ const StressIntelligenceRoute = StressIntelligenceRouteImport.update({
   path: '/stress-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SupabaseTestRoute = SupabaseTestRouteImport.update({
-  id: '/supabase-test',
-  path: '/supabase-test',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -85,10 +85,10 @@ export interface FileRoutesByFullPath {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -98,10 +98,10 @@ export interface FileRoutesByTo {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -112,10 +112,10 @@ export interface FileRoutesById {
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,10 +127,10 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -140,10 +140,10 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   id:
     | '__root__'
     | '/'
@@ -153,10 +153,10 @@ export interface FileRouteTypes {
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -167,10 +167,10 @@ export interface RootRouteChildren {
   ForecastLabRoute: typeof ForecastLabRoute
   LoginRoute: typeof LoginRoute
   ResearchObservatoryRoute: typeof ResearchObservatoryRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ScenarioSimulatorRoute: typeof ScenarioSimulatorRoute
   SignupRoute: typeof SignupRoute
   StressIntelligenceRoute: typeof StressIntelligenceRoute
-  SupabaseTestRoute: typeof SupabaseTestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -224,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResearchObservatoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scenario-simulator': {
       id: '/scenario-simulator'
       path: '/scenario-simulator'
@@ -245,13 +252,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StressIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/supabase-test': {
-      id: '/supabase-test'
-      path: '/supabase-test'
-      fullPath: '/supabase-test'
-      preLoaderRoute: typeof SupabaseTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -263,10 +263,10 @@ const rootRouteChildren: RootRouteChildren = {
   ForecastLabRoute: ForecastLabRoute,
   LoginRoute: LoginRoute,
   ResearchObservatoryRoute: ResearchObservatoryRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ScenarioSimulatorRoute: ScenarioSimulatorRoute,
   SignupRoute: SignupRoute,
   StressIntelligenceRoute: StressIntelligenceRoute,
-  SupabaseTestRoute: SupabaseTestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
