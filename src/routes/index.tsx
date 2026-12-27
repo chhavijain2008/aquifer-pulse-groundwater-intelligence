@@ -464,7 +464,7 @@ function LandingPage() {
             </p>
           </div>
           <div className="challenge-grid">
-            <article className="challenge-card challenge-blue">
+            <article tabIndex={0} className="challenge-card challenge-blue">
               <span className="challenge-index">01 — LEVELS</span>
               <div className="challenge-icon">
                 <TrendingDown />
@@ -478,7 +478,7 @@ function LandingPage() {
                 <span>Long-horizon signals</span>
               </div>
             </article>
-            <article className="challenge-card challenge-teal">
+            <article tabIndex={0} className="challenge-card challenge-teal">
               <span className="challenge-index">02 — PRESSURE</span>
               <div className="challenge-icon">
                 <Gauge />
@@ -494,7 +494,7 @@ function LandingPage() {
                 <small>AVG DEMAND / YIELD · SIM</small>
               </div>
             </article>
-            <article className="challenge-card challenge-slate">
+            <article tabIndex={0} className="challenge-card challenge-slate">
               <span className="challenge-index">03 — UNCERTAINTY</span>
               <div className="challenge-icon">
                 <CloudRain />
@@ -535,7 +535,7 @@ function LandingPage() {
               ].map((step, index) => {
                 const Icon = step.icon;
                 return (
-                  <div className="pipeline-step" key={step.label}>
+                  <div tabIndex={0} className="pipeline-step" key={step.label}>
                     <span className="pipeline-node">
                       <Icon />
                     </span>
@@ -624,7 +624,7 @@ function LandingPage() {
                 Open Aquifer Intelligence <ArrowRight />
               </Link>
             </div>
-            <div className="map-preview-panel">
+            <div tabIndex={0} className="map-preview-panel">
               <div className="map-preview-panel-head">
                 <span>
                   <Globe2 /> REGIONAL INTELLIGENCE
@@ -681,7 +681,7 @@ function LandingPage() {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <article className="why-item" key={item.title}>
+                <article tabIndex={0} className="why-item" key={item.title}>
                   <span>
                     <Icon />
                   </span>
