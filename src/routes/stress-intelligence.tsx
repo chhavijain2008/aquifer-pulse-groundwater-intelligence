@@ -7,6 +7,9 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -22,9 +25,15 @@ import {
   RiskBadge,
   SimulatedNote,
   Reveal,
+  RiskLegend,
   tooltipStyle,
 } from "@/components/shell/widgets";
-import { allSnapshots, RISK_COLOR, type StationSnapshot } from "@/lib/aquifer/app-data";
+import {
+  allSnapshots,
+  regionalRollup,
+  RISK_COLOR,
+  type StationSnapshot,
+} from "@/lib/aquifer/app-data";
 import { RISK_BANDS, RISK_LEVELS, RISK_WEIGHTS, RISK_MODEL_NOTE } from "@/lib/aquifer/risk";
 import { getSeries } from "@/lib/aquifer/data";
 
@@ -61,6 +70,28 @@ function StressIntelligence() {
     level: lv,
     stations: snaps.filter((s) => s.risk.level === lv).length,
   }));
+
+  const states = regionalRollup().map((r) => ({
+    ...r,
+    levels: snaps.filter((s) => s.region.state === r.state).map((s) => s.risk.level),
+  }));
+
+  // annual mean depth: the whole network against today's priority stations
+  const yearly = useMemo(() => {
+    const priority = snaps.filter((s) => s.risk.level === "Critical" || s.risk.level === "High");
+    const dates = getSeries(snaps[0]!.region.id).dates;
+    const mean = (group: StationSnapshot[], from: number) => {
+      let sum = 0;
+      for (const s of group)
+        for (let m = from; m < from + 12; m++) sum += getSeries(s.region.id).depth[m] ?? 0;
+      return Math.round((sum / (group.length * 12 || 1)) * 100) / 100;
+    };
+    return Array.from({ length: dates.length / 12 }, (_, y) => ({
+      year: dates[y * 12]!.slice(0, 4),
+      network: mean(snaps, y * 12),
+      priority: mean(priority, y * 12),
+    }));
+  }, [snaps]);
 
   // scatter: decline rate vs extraction pressure, size = depth
   const scatter = snaps.map((s) => ({
@@ -159,7 +190,14 @@ function StressIntelligence() {
               <ResponsiveContainer width="100%" height="100%">
                 <ScatterChart margin={{ top: 4, right: 12, left: 0, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                  <XAxis dataKey="x" name="Demand/yield" unit="%" tick={{ fontSize: 10 }} />
+                  <XAxis
+                    type="number"
+                    domain={["auto", "auto"]}
+                    dataKey="x"
+                    name="Demand/yield"
+                    unit="%"
+                    tick={{ fontSize: 10 }}
+                  />
                   <YAxis dataKey="y" name="Trend" unit=" m/yr" tick={{ fontSize: 10 }} width={52} />
                   <ZAxis dataKey="z" range={[20, 160]} />
                   <ReTooltip
@@ -258,6 +296,69 @@ function StressIntelligence() {
                 No stations at this level.
               </p>
             ) : null}
+          </div>
+        </Section>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Section
+          title="Regional comparison"
+          description="Each tile is one station, coloured by risk band; states ordered by mean score"
+        >
+          <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+            {states.map((r) => (
+              <li
+                key={r.state}
+                className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2 text-xs"
+              >
+                <span className="truncate font-medium">{r.state}</span>
+                <span className="flex gap-1">
+                  {r.levels.map((level, i) => (
+                    <span
+                      key={i}
+                      title={level}
+                      className="h-4 flex-1 rounded"
+                      style={{ background: RISK_COLOR[level], maxWidth: 44 }}
+                    />
+                  ))}
+                </span>
+                <span className="text-right font-mono tabular-nums">{r.avgScore}</span>
+              </li>
+            ))}
+          </ul>
+          <RiskLegend />
+        </Section>
+
+        <Section
+          title="Historical depth pattern"
+          description="Annual mean simulated depth: all stations vs today's Critical and High group"
+        >
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={yearly} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="year" tick={{ fontSize: 10 }} minTickGap={20} />
+                <YAxis tick={{ fontSize: 10 }} width={42} unit=" m" />
+                <ReTooltip contentStyle={tooltipStyle} formatter={(v: number) => `${v} m`} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Line
+                  isAnimationActive={false}
+                  dataKey="network"
+                  name="Network"
+                  stroke="var(--color-chart-1)"
+                  strokeWidth={2.5}
+                  dot={false}
+                />
+                <Line
+                  isAnimationActive={false}
+                  dataKey="priority"
+                  name="Priority stations"
+                  stroke="var(--color-chart-5)"
+                  strokeWidth={2.5}
+                  dot={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
         </Section>
       </div>
