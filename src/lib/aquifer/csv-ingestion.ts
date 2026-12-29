@@ -19,7 +19,9 @@ export interface CsvPreview {
 }
 
 /** Small RFC-4180-style parser supporting quoted commas, escaped quotes and CRLF. */
-export function parseCsv(text: string): CsvPreview {
+export function parseCsv(input: string): CsvPreview {
+  // Spreadsheet exports often start with a byte-order mark, which would break a quoted header.
+  const text = input.replace(/^\uFEFF/, "");
   const matrix: string[][] = [];
   let row: string[] = [],
     cell = "",
@@ -71,7 +73,9 @@ const requiredColumns: Record<CsvImportKind, string[]> = {
 const number = (v: string, label: string, row: number, optional = false): number | null => {
   if (v === "" && optional) return null;
   const n = Number(v);
-  if (!Number.isFinite(n)) throw new Error(`Row ${row}: ${label} must be numeric.`);
+  // Number("") is 0, which would silently store a blank cell as a real measurement.
+  if (v.trim() === "" || !Number.isFinite(n))
+    throw new Error(`Row ${row}: ${label} must be numeric.`);
   return n;
 };
 
