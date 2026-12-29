@@ -49,7 +49,7 @@ export async function loadObservedMeasurementsForRegion(
     wells.map(async (well) => {
       const rows = await fetchGroundwaterObservations(String(well["id"]));
       return rows
-        .filter((row) => row["data_origin"] === "observed")
+        .filter((row) => row["data_origin"] === "observed" && row["depth_m_bgl"] != null)
         .map((row) => ({
           date: String(row["observation_date"]),
           depth: Number(row["depth_m_bgl"]),

@@ -122,7 +122,11 @@ export const insertIngestionRowsServer = createServerFn({ method: "POST" })
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: inserted, error } = await admin.from(data.table).insert(data.rows).select();
+    const { data: inserted, error } = await admin
+      .from(data.table)
+      // Omitted columns take their database default instead of NULL.
+      .insert(data.rows, { defaultToNull: false })
+      .select();
     if (error) throw new Error(`Could not ingest ${data.table}: ${error.message}`);
     return { inserted: inserted?.length ?? 0 };
   });
@@ -148,6 +152,7 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
       orderColumn: string;
       ascending?: boolean;
       limit?: number;
+      offset?: number;
       includeForecastPoints?: boolean;
     }) => data,
   )
@@ -184,9 +189,13 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
     let query = admin.from(data.table).select(selection);
     if (data.filterColumn && data.filterValue !== undefined)
       query = query.eq(data.filterColumn, data.filterValue);
+    const limit = Math.min(Math.max(data.limit ?? 100, 1), 500);
+    const offset = Math.max(Math.trunc(data.offset ?? 0), 0);
+    // The id tie-breaker keeps pages stable when several rows share a date.
     const { data: rows, error } = await query
       .order(data.orderColumn, { ascending: data.ascending ?? false })
-      .limit(Math.min(Math.max(data.limit ?? 100, 1), 500));
+      .order("id", { ascending: true })
+      .range(offset, offset + limit - 1);
     if (error) throw new Error(`Could not retrieve ${data.table}: ${error.message}`);
     return (rows ?? []) as unknown as Array<Record<string, SerializableJson>>;
   });

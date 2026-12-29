@@ -14,14 +14,18 @@ requires original CGWB observations for primary evaluation wherever possible.
 ## Supabase integration
 
 The browser uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-Never put a service-role key in a Vite variable or frontend bundle. For privileged
-bulk imports, run a trusted server/edge function with server-side credentials.
+Never put a service-role key in a Vite variable or frontend bundle.
 
-Apply `supabase/migrations/202612260001_add_data_provenance.sql` only after
-checking the actual remote schema and taking a backup. It is additive and does
-not create the ten existing domain tables. It conditionally adds provenance
-columns and indexes. Existing RLS policies are not changed because the supplied
-repository contains no schema or policy definitions.
+Migration `202612260002` leaves browser roles with `SELECT` on `regions` and
+`region_sector_demand` only. All other reads and writes go through the server
+functions in `src/lib/aquifer/persist-forecast.server.ts`, which verify the
+user's token and the `AQUIFER_INGESTION_USER_IDS` allowlist. The server needs
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and
+`AQUIFER_INGESTION_USER_IDS`.
+
+Neither migration creates the ten domain tables. Apply `202612260001` then
+`202612260002` after checking the remote schema and taking a backup. Neither
+creates RLS policies, so confirm the public reference tables have a read policy.
 
 ## Ingestion interfaces
 
@@ -39,19 +43,23 @@ simulator values.
 
 ### Expected CSV fields
 
-Monitoring wells: `well_code,region_id,latitude,longitude,aquifer`
-Groundwater: `well_id,observation_date,groundwater_depth_m`
-Climate: `region_id,observation_date,rainfall_mm,temperature_c`
-Resource assessment: `region_id,assessment_year,annual_recharge_mcm,annual_extraction_mcm,annual_extractable_resource_mcm,extraction_stage_percent,extraction_category`
+| File | Required | Optional |
+| --- | --- | --- |
+| Monitoring wells | `well_code,region_id,latitude,longitude` | `well_name,aquifer` |
+| Groundwater | `well_id,observation_date,depth_m_bgl` | `measurement_method` |
+| Climate | `region_id,observation_date` and at least one value | `rainfall_mm,temperature_avg_c,temperature_min_c,temperature_max_c,humidity_pct` |
+| Resource assessment | `region_id,assessment_year` | `assessment_unit,annual_extractable_resource_mcm,total_extraction_mcm,extraction_stage_pct,official_category` |
+
+Other CSV columns are ignored. One import is limited to 5,000 rows.
 
 Dates use ISO `YYYY-MM-DD`. Groundwater depth is metres below ground level;
-rainfall is millimetres; resource volumes are MCM/year. Preserve additional
-source columns in the `parameters` or `metadata` JSON object.
+rainfall is millimetres; resource volumes are MCM/year.
 
 ## Intelligence persistence
 
 `src/lib/aquifer/intelligence-repository.ts` reuses the existing TypeScript
-forecast, evaluation and stress engines. It persists:
+forecast, evaluation and stress engines. Forecast runs and their points are saved
+in one transaction; the evaluation and stress rows are separate writes. It persists:
 - Forecast run metadata and forecast points (median plus lower/upper bounds).
 - MAE, RMSE, empirical coverage and existing recursive metrics.
 - Existing composite stress score, category and contributing indicators.
@@ -62,12 +70,10 @@ CGWB categories.
 
 ## Schema compatibility gate
 
-The uploaded repository has no SQL migrations, schema dump, Supabase types or
-database policy definitions. Before deploying, compare the repository payload
-column names and foreign-key columns with the actual Supabase schema. In
-particular verify whether forecast run primary keys are `id`, and whether the
-existing forecast, evaluation and assessment timestamp/metric columns use the
-names expected by the repository. Do not run ingestion until this check passes.
+The repository has no `CREATE TABLE` statements or generated Supabase types, so
+the column names used by the code cannot be proven locally. Run
+`supabase/verify_backend_contract.sql` against the live project before deploying
+or ingesting data.
 
 ## Setup
 
@@ -75,7 +81,8 @@ names expected by the repository. Do not run ingestion until this check passes.
 2. Back up the project database.
 3. Review and apply the additive migration.
 4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-5. Ensure RLS grants authenticated users only the required select/insert access.
+5. Set the server-side variables listed above and run
+   `supabase/verify_backend_contract.sql`.
 6. Import verified source records using a trusted import process.
 7. Run the app's tests and build; test database writes against a non-production
    Supabase project first.

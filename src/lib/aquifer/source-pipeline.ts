@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
-import { validateProvenance, type ProvenanceMetadata } from "./provenance";
+import { fetchRestrictedRowsServer, insertIngestionRowsServer } from "./persist-forecast.server";
+import { provenanceColumns, type ProvenanceMetadata } from "./provenance";
 
 type Json = Record<string, unknown>;
 export interface MonitoringWellInput {
@@ -8,6 +9,7 @@ export interface MonitoringWellInput {
   region_id: string;
   latitude: number;
   longitude: number;
+  well_name?: string | null;
   aquifer?: string | null;
   metadata?: Json;
   provenance: ProvenanceMetadata;
@@ -15,7 +17,8 @@ export interface MonitoringWellInput {
 export interface GroundwaterObservationInput {
   well_id: string;
   observation_date: string;
-  groundwater_depth_m: number;
+  depth_m_bgl: number;
+  measurement_method?: string | null;
   parameters?: Json;
   provenance: ProvenanceMetadata;
 }
@@ -23,18 +26,21 @@ export interface ClimateObservationInput {
   region_id: string;
   observation_date: string;
   rainfall_mm?: number | null;
-  temperature_c?: number | null;
+  temperature_avg_c?: number | null;
+  temperature_min_c?: number | null;
+  temperature_max_c?: number | null;
+  humidity_pct?: number | null;
   parameters?: Json;
   provenance: ProvenanceMetadata;
 }
 export interface ResourceAssessmentInput {
   region_id: string;
+  assessment_unit?: string | null;
   assessment_year: number;
-  annual_recharge_mcm?: number | null;
-  annual_extraction_mcm?: number | null;
   annual_extractable_resource_mcm?: number | null;
-  extraction_stage_percent?: number | null;
-  extraction_category?: string | null;
+  total_extraction_mcm?: number | null;
+  extraction_stage_pct?: number | null;
+  official_category?: string | null;
   metadata?: Json;
   provenance: ProvenanceMetadata;
 }
@@ -52,28 +58,31 @@ const date = (v: string) => {
     throw new Error("Dates must use YYYY-MM-DD format.");
   }
 };
-const provenanceFields = (p: ProvenanceMetadata) => {
-  validateProvenance(p);
-  return {
-    data_origin: p.provenance,
-    source_agency: p.sourceAgency ?? null,
-    source_name: p.sourceName ?? null,
-    source_url: p.sourceUrl ?? null,
-    source_file: p.sourceFile ?? null,
-    source_record_id: p.sourceRecordId ?? null,
-    processing_status:
-      p.processingStatus ??
-      (p.provenance === "observed" ? "raw" : p.provenance === "derived" ? "modelled" : "raw"),
-    quality_flag: p.qualityFlag ?? null,
-    provenance_notes: p.notes ?? null,
-  };
-};
+// Optional provenance columns (added by migration 202612260001) are sent only when supplied.
+const provenanceFields = (p: ProvenanceMetadata) => ({
+  ...provenanceColumns(p),
+  ...(p.sourceName ? { source_name: p.sourceName } : {}),
+  ...(p.sourceUrl ? { source_url: p.sourceUrl } : {}),
+  ...(p.sourceFile ? { source_file: p.sourceFile } : {}),
+  ...(p.sourceRecordId ? { source_record_id: p.sourceRecordId } : {}),
+  ...(p.processingStatus ? { processing_status: p.processingStatus } : {}),
+  ...(p.notes ? { provenance_notes: p.notes } : {}),
+});
 
-async function insertRows(table: string, rows: Json[]) {
-  if (!rows.length) return [];
-  const { data, error } = await supabase.from(table).insert(rows).select();
-  if (error) throw new Error(`Could not ingest ${table}: ${error.message}`);
-  return data ?? [];
+/** Restricted tables are closed to browser roles, so reads and writes go through the server. */
+export async function requireAccessToken(): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (error || !token) throw new Error("Sign in to access groundwater data.");
+  return token;
+}
+
+type IngestionTable = Parameters<typeof insertIngestionRowsServer>[0]["data"]["table"];
+
+export async function insertRows(table: IngestionTable, rows: Json[]) {
+  if (!rows.length) return { inserted: 0 };
+  const accessToken = await requireAccessToken();
+  return insertIngestionRowsServer({ data: { accessToken, table, rows } });
 }
 
 /** Validates and inserts wells. Existing records are not overwritten. */
@@ -95,8 +104,9 @@ export async function ingestMonitoringWells(input: MonitoringWellInput[]) {
       region_id: w.region_id,
       latitude: w.latitude,
       longitude: w.longitude,
-      aquifer: w.aquifer ?? null,
-      metadata: w.metadata ?? {},
+      ...(w.well_name ? { well_name: w.well_name } : {}),
+      ...(w.aquifer ? { aquifer: w.aquifer } : {}),
+      ...(w.metadata ? { metadata: w.metadata } : {}),
       ...provenanceFields(w.provenance),
     };
   });
@@ -106,13 +116,14 @@ export async function ingestMonitoringWells(input: MonitoringWellInput[]) {
 export async function ingestGroundwaterObservations(input: GroundwaterObservationInput[]) {
   const rows = input.map((o) => {
     date(o.observation_date);
-    finite(o.groundwater_depth_m, "Groundwater depth", 0);
+    finite(o.depth_m_bgl, "Groundwater depth", 0);
     if (!o.well_id.trim()) throw new Error("A monitoring well reference is required.");
     return {
       well_id: o.well_id,
       observation_date: o.observation_date,
-      groundwater_depth_m: o.groundwater_depth_m,
-      parameters: o.parameters ?? {},
+      depth_m_bgl: o.depth_m_bgl,
+      ...(o.measurement_method ? { measurement_method: o.measurement_method } : {}),
+      ...(o.parameters ? { parameters: o.parameters } : {}),
       ...provenanceFields(o.provenance),
     };
   });
@@ -123,21 +134,31 @@ export async function ingestClimateObservations(input: ClimateObservationInput[]
   const rows = input.map((o) => {
     date(o.observation_date);
     if (!o.region_id.trim()) throw new Error("A region reference is required.");
-    if (o.rainfall_mm != null) finite(o.rainfall_mm, "Rainfall", 0);
-    if (o.temperature_c != null) finite(o.temperature_c, "Temperature");
+    const values = {
+      rainfall_mm: o.rainfall_mm ?? null,
+      temperature_avg_c: o.temperature_avg_c ?? null,
+      temperature_min_c: o.temperature_min_c ?? null,
+      temperature_max_c: o.temperature_max_c ?? null,
+      humidity_pct: o.humidity_pct ?? null,
+    };
+    for (const [key, value] of Object.entries(values))
+      if (value != null) finite(value, key, key.startsWith("temperature") ? -Infinity : 0);
+    if (values.humidity_pct != null && values.humidity_pct > 100)
+      throw new Error("humidity_pct must be between 0 and 100.");
     if (
-      o.rainfall_mm == null &&
-      o.temperature_c == null &&
-      !Object.keys(o.parameters ?? {}).length
-    ) {
+      values.temperature_min_c != null &&
+      values.temperature_max_c != null &&
+      values.temperature_min_c > values.temperature_max_c
+    )
+      throw new Error("temperature_min_c cannot exceed temperature_max_c.");
+    if (Object.values(values).every((v) => v == null) && !Object.keys(o.parameters ?? {}).length) {
       throw new Error("At least one climate parameter is required.");
     }
     return {
       region_id: o.region_id,
       observation_date: o.observation_date,
-      rainfall_mm: o.rainfall_mm ?? null,
-      temperature_c: o.temperature_c ?? null,
-      parameters: o.parameters ?? {},
+      ...values,
+      ...(o.parameters ? { parameters: o.parameters } : {}),
       ...provenanceFields(o.provenance),
     };
   });
@@ -149,59 +170,75 @@ export async function ingestResourceAssessments(input: ResourceAssessmentInput[]
     if (!a.region_id.trim() || !Number.isInteger(a.assessment_year) || a.assessment_year < 1900) {
       throw new Error("A valid region and assessment year are required.");
     }
-    for (const [key, value] of Object.entries({
-      annual_recharge_mcm: a.annual_recharge_mcm,
-      annual_extraction_mcm: a.annual_extraction_mcm,
-      annual_extractable_resource_mcm: a.annual_extractable_resource_mcm,
-      extraction_stage_percent: a.extraction_stage_percent,
-    }))
-      if (value != null) finite(value, key, 0);
+    const values = {
+      annual_extractable_resource_mcm: a.annual_extractable_resource_mcm ?? null,
+      total_extraction_mcm: a.total_extraction_mcm ?? null,
+      extraction_stage_pct: a.extraction_stage_pct ?? null,
+    };
+    for (const [key, value] of Object.entries(values)) if (value != null) finite(value, key, 0);
     return {
       region_id: a.region_id,
+      ...(a.assessment_unit ? { assessment_unit: a.assessment_unit } : {}),
       assessment_year: a.assessment_year,
-      annual_recharge_mcm: a.annual_recharge_mcm ?? null,
-      annual_extraction_mcm: a.annual_extraction_mcm ?? null,
-      annual_extractable_resource_mcm: a.annual_extractable_resource_mcm ?? null,
-      extraction_stage_percent: a.extraction_stage_percent ?? null,
-      extraction_category: a.extraction_category ?? null,
-      metadata: a.metadata ?? {},
+      ...values,
+      ...(a.official_category ? { official_category: a.official_category } : {}),
+      ...(a.metadata ? { metadata: a.metadata } : {}),
       ...provenanceFields(a.provenance),
     };
   });
   return insertRows("resource_assessments", rows);
 }
 
+type ReadRequest = Omit<
+  Parameters<typeof fetchRestrictedRowsServer>[0]["data"],
+  "accessToken" | "limit" | "offset"
+>;
+
+/** The server caps each response, so page until it returns nothing more. */
+async function fetchAllRows(request: ReadRequest) {
+  const accessToken = await requireAccessToken();
+  const rows: Awaited<ReturnType<typeof fetchRestrictedRowsServer>> = [];
+  for (;;) {
+    const page = await fetchRestrictedRowsServer({
+      data: { ...request, accessToken, limit: 500, offset: rows.length },
+    });
+    if (!page.length) return rows;
+    rows.push(...page);
+  }
+}
+
 export async function fetchWells(regionId?: string) {
-  let query = supabase.from("monitoring_wells").select("*").order("well_code");
-  if (regionId) query = query.eq("region_id", regionId);
-  const { data, error } = await query;
-  if (error) throw new Error(`Failed to fetch monitoring wells: ${error.message}`);
-  return data ?? [];
+  return fetchAllRows({
+    table: "monitoring_wells",
+    ...(regionId ? { filterColumn: "region_id", filterValue: regionId } : {}),
+    orderColumn: "well_code",
+    ascending: true,
+  });
 }
 export async function fetchGroundwaterObservations(wellId: string) {
-  const { data, error } = await supabase
-    .from("groundwater_observations")
-    .select("*")
-    .eq("well_id", wellId)
-    .order("observation_date", { ascending: true });
-  if (error) throw new Error(`Failed to fetch groundwater history: ${error.message}`);
-  return data ?? [];
+  return fetchAllRows({
+    table: "groundwater_observations",
+    filterColumn: "well_id",
+    filterValue: wellId,
+    orderColumn: "observation_date",
+    ascending: true,
+  });
 }
 export async function fetchClimateObservations(regionId: string) {
-  const { data, error } = await supabase
-    .from("climate_observations")
-    .select("*")
-    .eq("region_id", regionId)
-    .order("observation_date", { ascending: true });
-  if (error) throw new Error(`Failed to fetch climate history: ${error.message}`);
-  return data ?? [];
+  return fetchAllRows({
+    table: "climate_observations",
+    filterColumn: "region_id",
+    filterValue: regionId,
+    orderColumn: "observation_date",
+    ascending: true,
+  });
 }
 export async function fetchResourceAssessments(regionId: string) {
-  const { data, error } = await supabase
-    .from("resource_assessments")
-    .select("*")
-    .eq("region_id", regionId)
-    .order("assessment_year", { ascending: false });
-  if (error) throw new Error(`Failed to fetch resource assessments: ${error.message}`);
-  return data ?? [];
+  return fetchAllRows({
+    table: "resource_assessments",
+    filterColumn: "region_id",
+    filterValue: regionId,
+    orderColumn: "assessment_year",
+    ascending: false,
+  });
 }
