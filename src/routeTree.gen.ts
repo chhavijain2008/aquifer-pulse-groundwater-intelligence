@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AquiferIntelligenceRouteImport } from './routes/aquifer-intelligence'
+import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as CommandCentreRouteImport } from './routes/command-centre'
 import { Route as ExtractionOptimiserRouteImport } from './routes/extraction-optimiser'
 import { Route as ForecastLabRouteImport } from './routes/forecast-lab'
@@ -29,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
 const AquiferIntelligenceRoute = AquiferIntelligenceRouteImport.update({
   id: '/aquifer-intelligence',
   path: '/aquifer-intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommandCentreRoute = CommandCentreRouteImport.update({
@@ -80,6 +86,7 @@ const StressIntelligenceRoute = StressIntelligenceRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AquiferIntelligenceRoute: typeof AquiferIntelligenceRoute
+  AssistantRoute: typeof AssistantRoute
   CommandCentreRoute: typeof CommandCentreRoute
   ExtractionOptimiserRoute: typeof ExtractionOptimiserRoute
   ForecastLabRoute: typeof ForecastLabRoute
@@ -187,6 +200,13 @@ declare module '@tanstack/react-router' {
       path: '/aquifer-intelligence'
       fullPath: '/aquifer-intelligence'
       preLoaderRoute: typeof AquiferIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/command-centre': {
@@ -258,6 +278,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AquiferIntelligenceRoute: AquiferIntelligenceRoute,
+  AssistantRoute: AssistantRoute,
   CommandCentreRoute: CommandCentreRoute,
   ExtractionOptimiserRoute: ExtractionOptimiserRoute,
   ForecastLabRoute: ForecastLabRoute,
