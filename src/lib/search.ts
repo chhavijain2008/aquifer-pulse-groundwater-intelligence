@@ -11,6 +11,7 @@ const PAGE_KEYWORDS: Record<DashboardPath, string> = {
   "/scenario-simulator": "what-if rainfall demand restriction",
   "/extraction-optimiser": "allocation budget pumping sectors",
   "/research-observatory": "validation holdout metrics rmse mae",
+  "/assistant": "ai chatbot gemini question ask help",
 };
 
 const LAYER_KEYWORDS: Record<LayerId, string> = {

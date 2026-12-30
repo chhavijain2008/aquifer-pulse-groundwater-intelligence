@@ -1,11 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Map as MapIcon, MapPin } from "lucide-react";
+import {
+  Droplets,
+  HeartPulse,
+  Map as MapIcon,
+  MapPin,
+  RadioTower,
+  TrendingDown,
+} from "lucide-react";
 import { IndiaMap } from "@/components/map/india-map";
 import { StationPanel } from "@/components/shell/station-panel";
-import { PageHeader, Section, SimulatedNote, RiskLegend } from "@/components/shell/widgets";
-import { allSnapshots, LAYERS, type LayerId } from "@/lib/aquifer/app-data";
+import {
+  PageHeader,
+  Section,
+  SimulatedNote,
+  RiskLegend,
+  StatCard,
+} from "@/components/shell/widgets";
+import {
+  allSnapshots,
+  regionalRollup,
+  RISK_COLOR,
+  LAYERS,
+  type LayerId,
+} from "@/lib/aquifer/app-data";
 import { getRegion, REGIONS } from "@/lib/aquifer/data";
 import { matchStation, stationParam } from "@/lib/aquifer/station-search";
 import { RISK_LEVELS } from "@/lib/aquifer/risk";
@@ -55,6 +74,12 @@ function AquiferIntelligence() {
   };
   const [band, setBand] = useState("All");
 
+  const byDepth = [...snaps].sort((a, b) => a.risk.currentDepth - b.risk.currentDepth);
+  const shallowest = byDepth[0]!;
+  const deepest = byDepth[byDepth.length - 1]!;
+  const stable = snaps.filter((s) => s.risk.level === "Low" || s.risk.level === "Moderate").length;
+  const rollup = useMemo(() => regionalRollup(), []);
+
   // The selection lives in the URL, so search results and alerts can link straight to it.
   const selected = station ?? null;
   const pickedHere = useRef<string | null>(null);
@@ -94,6 +119,38 @@ function AquiferIntelligence() {
         subtitle="Interactive station map over real Indian districts. Colours encode project-computed indicators from the simulated dataset — never district-level measurements. Project risk categories are not official CGWB classifications."
       />
 
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard
+          label="Monitoring stations"
+          value={snaps.length}
+          icon={RadioTower}
+          hint={`across ${rollup.length} states`}
+        />
+        <StatCard
+          label="Station health: Low or Moderate"
+          value={stable}
+          unit={`of ${snaps.length}`}
+          icon={HeartPulse}
+          tone="good"
+          share={stable / snaps.length}
+        />
+        <StatCard
+          label="Shallowest water level"
+          value={shallowest.risk.currentDepth.toFixed(1)}
+          unit="m bgl"
+          icon={Droplets}
+          hint={`${shallowest.region.name}, ${shallowest.region.state}`}
+        />
+        <StatCard
+          label="Deepest water level"
+          value={deepest.risk.currentDepth.toFixed(1)}
+          unit="m bgl"
+          icon={TrendingDown}
+          tone="warn"
+          hint={`${deepest.region.name}, ${deepest.region.state}`}
+        />
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <IndiaMap
@@ -103,7 +160,7 @@ function AquiferIntelligence() {
             onLayerChange={setLayer}
             selectedId={selected}
             onSelect={setSelected}
-            className="h-[520px] lg:h-[640px]"
+            className="isolate h-[520px] lg:h-[640px]"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <RiskLegend />
@@ -206,6 +263,38 @@ function AquiferIntelligence() {
           </Section>
         </div>
       </div>
+
+      <Section title="Regional insights" description="Select a state to filter the station list">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {rollup.map((r) => {
+            const inState = snaps.filter((s) => s.region.state === r.state);
+            const depth = inState.reduce((a, s) => a + s.risk.currentDepth, 0) / inState.length;
+            return (
+              <button
+                key={r.state}
+                type="button"
+                onClick={() => changeQuery(r.state)}
+                aria-pressed={query === r.state}
+                className="rounded-xl border border-border bg-background p-3 text-left transition-colors hover:border-primary aria-pressed:border-primary aria-pressed:bg-accent"
+              >
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  {r.state}
+                  <span className="tabular-nums">{r.avgScore}</span>
+                </span>
+                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full"
+                    style={{ width: `${r.avgScore}%`, background: RISK_COLOR[r.worst] }}
+                  />
+                </span>
+                <span className="mt-1.5 block text-[11px] text-muted-foreground">
+                  {r.stations} station{r.stations > 1 ? "s" : ""} · mean depth {depth.toFixed(1)} m
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
     </div>
   );
 }

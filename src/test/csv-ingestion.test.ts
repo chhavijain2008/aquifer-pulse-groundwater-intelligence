@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, validateCsvColumns } from "@/lib/aquifer/csv-ingestion";
+import { parseCsv, validateCsvColumns, validateCsvRows } from "@/lib/aquifer/csv-ingestion";
 import { provenanceColumns, validateProvenance } from "@/lib/aquifer/provenance";
 
 describe("CSV ingestion adapters", () => {
@@ -11,6 +11,24 @@ describe("CSV ingestion adapters", () => {
   it("rejects malformed row widths and duplicate headers", () => {
     expect(() => parseCsv("a,b\n1\n")).toThrow(/expected 2/i);
     expect(() => parseCsv("a,a\n1,2\n")).toThrow(/duplicate/i);
+  });
+  it("reports row-level validation errors before an import is confirmed", () => {
+    const csv = parseCsv("well_id,observation_date,depth_m_bgl\nw1,2025-02-30,-2\n");
+    const issues = validateCsvRows("groundwater_observations", csv);
+    expect(issues.some((issue) => /real date/i.test(issue.message))).toBe(true);
+    expect(issues.some((issue) => /cannot be negative/i.test(issue.message))).toBe(true);
+  });
+  it("detects duplicate natural keys within every supported CSV kind", () => {
+    const wells = parseCsv("well_code,region_id,latitude,longitude\nW1,R1,10,75\nw1,r1,11,76\n");
+    expect(validateCsvRows("monitoring_wells", wells).some((issue) => /duplicate record key/i.test(issue.message))).toBe(true);
+    const observations = parseCsv("well_id,observation_date,depth_m_bgl\nw1,2025-01-01,10\nw1,2025-01-01,11\n");
+    expect(validateCsvRows("groundwater_observations", observations).some((issue) => /duplicate record key/i.test(issue.message))).toBe(true);
+  });
+  it("rejects invalid temperature ordering and extraction percentages", () => {
+    const climate = parseCsv("region_id,observation_date,temperature_min_c,temperature_max_c\nR1,2025-01-01,30,20\n");
+    expect(validateCsvRows("climate_observations", climate).some((issue) => /cannot exceed/i.test(issue.message))).toBe(true);
+    const resource = parseCsv("region_id,assessment_year,extraction_stage_pct\nR1,2025,120\n");
+    expect(validateCsvRows("resource_assessments", resource).some((issue) => /between 0 and 100/i.test(issue.message))).toBe(true);
   });
   it("validates schema-specific required columns", () => {
     expect(() =>

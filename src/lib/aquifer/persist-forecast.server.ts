@@ -72,6 +72,14 @@ const INGESTION_TABLES = [
 ] as const;
 
 type IngestionTable = (typeof INGESTION_TABLES)[number];
+const INGESTION_COLUMNS: Record<IngestionTable, readonly string[]> = {
+  monitoring_wells: ["id", "well_code", "region_id", "latitude", "longitude", "well_name", "aquifer", "metadata", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes"],
+  groundwater_observations: ["well_id", "observation_date", "depth_m_bgl", "measurement_method", "parameters", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes", "metadata"],
+  climate_observations: ["region_id", "observation_date", "rainfall_mm", "temperature_avg_c", "temperature_min_c", "temperature_max_c", "humidity_pct", "parameters", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes", "metadata"],
+  resource_assessments: ["region_id", "assessment_unit", "assessment_year", "annual_extractable_resource_mcm", "total_extraction_mcm", "extraction_stage_pct", "official_category", "metadata", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes"],
+  model_evaluations: ["region_id", "model_id", "mae", "rmse", "evaluated_at", "metadata", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes"],
+  stress_assessments: ["region_id", "assessment_date", "score", "level", "components", "metadata", "data_origin", "source_agency", "source_name", "source_url", "source_file", "source_record_id", "processing_status", "quality_flag", "provenance_notes"],
+};
 
 export const insertIngestionRowsServer = createServerFn({ method: "POST" })
   .validator(
@@ -96,6 +104,8 @@ export const insertIngestionRowsServer = createServerFn({ method: "POST" })
     if (!data.rows.length || data.rows.length > 5000)
       throw new Error("An import must contain between 1 and 5,000 rows.");
     for (const row of data.rows) {
+      const unknownColumns = Object.keys(row).filter((column) => !INGESTION_COLUMNS[data.table].includes(column));
+      if (unknownColumns.length) throw new Error(`Unsupported ${data.table} column(s): ${unknownColumns.join(", ")}.`);
       if (
         [
           "monitoring_wells",
@@ -122,7 +132,25 @@ export const insertIngestionRowsServer = createServerFn({ method: "POST" })
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: inserted, error } = await admin.from(data.table).insert(data.rows).select();
+    // Check natural keys in the incoming batch. SQL unique indexes in the
+    // companion migration provide the final race-safe guard.
+    const keyFor = (row: Record<string, unknown>) => {
+      if (data.table === "monitoring_wells") return `${row["region_id"]}:${String(row["well_code"]).trim().toLowerCase()}`;
+      if (data.table === "groundwater_observations") return `${row["well_id"]}:${row["observation_date"]}`;
+      if (data.table === "climate_observations") return `${row["region_id"]}:${row["observation_date"]}`;
+      if (data.table === "resource_assessments") return `${row["region_id"]}:${row["assessment_year"]}:${row["assessment_unit"] ?? ""}`;
+      return null;
+    };
+    const incomingKeys = data.rows.map(keyFor).filter((key): key is string => key !== null);
+    if (new Set(incomingKeys).size !== incomingKeys.length)
+      throw new Error("CSV contains duplicate natural keys. Remove duplicate rows and upload again.");
+    const { data: inserted, error } = await admin
+      .from(data.table)
+      // Omitted columns take their database default instead of NULL.
+      .insert(data.rows, { defaultToNull: false })
+      .select();
+    if (error?.code === "23505")
+      throw new Error("Some records already exist. Duplicate data was not imported; check the unique record keys.");
     if (error) throw new Error(`Could not ingest ${data.table}: ${error.message}`);
     return { inserted: inserted?.length ?? 0 };
   });
@@ -148,6 +176,7 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
       orderColumn: string;
       ascending?: boolean;
       limit?: number;
+      offset?: number;
       includeForecastPoints?: boolean;
     }) => data,
   )
@@ -184,9 +213,13 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
     let query = admin.from(data.table).select(selection);
     if (data.filterColumn && data.filterValue !== undefined)
       query = query.eq(data.filterColumn, data.filterValue);
+    const limit = Math.min(Math.max(data.limit ?? 100, 1), 500);
+    const offset = Math.max(Math.trunc(data.offset ?? 0), 0);
+    // The id tie-breaker keeps pages stable when several rows share a date.
     const { data: rows, error } = await query
       .order(data.orderColumn, { ascending: data.ascending ?? false })
-      .limit(Math.min(Math.max(data.limit ?? 100, 1), 500));
+      .order("id", { ascending: true })
+      .range(offset, offset + limit - 1);
     if (error) throw new Error(`Could not retrieve ${data.table}: ${error.message}`);
     return (rows ?? []) as unknown as Array<Record<string, SerializableJson>>;
   });

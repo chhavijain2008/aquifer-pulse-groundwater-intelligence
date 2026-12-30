@@ -11,15 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AquiferIntelligenceRouteImport } from './routes/aquifer-intelligence'
+import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as CommandCentreRouteImport } from './routes/command-centre'
 import { Route as ExtractionOptimiserRouteImport } from './routes/extraction-optimiser'
 import { Route as ForecastLabRouteImport } from './routes/forecast-lab'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResearchObservatoryRouteImport } from './routes/research-observatory'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScenarioSimulatorRouteImport } from './routes/scenario-simulator'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StressIntelligenceRouteImport } from './routes/stress-intelligence'
-import { Route as SupabaseTestRouteImport } from './routes/supabase-test'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
 const AquiferIntelligenceRoute = AquiferIntelligenceRouteImport.update({
   id: '/aquifer-intelligence',
   path: '/aquifer-intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommandCentreRoute = CommandCentreRouteImport.update({
@@ -56,6 +62,11 @@ const ResearchObservatoryRoute = ResearchObservatoryRouteImport.update({
   path: '/research-observatory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScenarioSimulatorRoute = ScenarioSimulatorRouteImport.update({
   id: '/scenario-simulator',
   path: '/scenario-simulator',
@@ -71,106 +82,108 @@ const StressIntelligenceRoute = StressIntelligenceRouteImport.update({
   path: '/stress-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SupabaseTestRoute = SupabaseTestRouteImport.update({
-  id: '/supabase-test',
-  path: '/supabase-test',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/aquifer-intelligence': typeof AquiferIntelligenceRoute
+  '/assistant': typeof AssistantRoute
   '/command-centre': typeof CommandCentreRoute
   '/extraction-optimiser': typeof ExtractionOptimiserRoute
   '/forecast-lab': typeof ForecastLabRoute
   '/login': typeof LoginRoute
   '/research-observatory': typeof ResearchObservatoryRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scenario-simulator': typeof ScenarioSimulatorRoute
   '/signup': typeof SignupRoute
   '/stress-intelligence': typeof StressIntelligenceRoute
-  '/supabase-test': typeof SupabaseTestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   id:
     | '__root__'
     | '/'
     | '/aquifer-intelligence'
+    | '/assistant'
     | '/command-centre'
     | '/extraction-optimiser'
     | '/forecast-lab'
     | '/login'
     | '/research-observatory'
+    | '/reset-password'
     | '/scenario-simulator'
     | '/signup'
     | '/stress-intelligence'
-    | '/supabase-test'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AquiferIntelligenceRoute: typeof AquiferIntelligenceRoute
+  AssistantRoute: typeof AssistantRoute
   CommandCentreRoute: typeof CommandCentreRoute
   ExtractionOptimiserRoute: typeof ExtractionOptimiserRoute
   ForecastLabRoute: typeof ForecastLabRoute
   LoginRoute: typeof LoginRoute
   ResearchObservatoryRoute: typeof ResearchObservatoryRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ScenarioSimulatorRoute: typeof ScenarioSimulatorRoute
   SignupRoute: typeof SignupRoute
   StressIntelligenceRoute: typeof StressIntelligenceRoute
-  SupabaseTestRoute: typeof SupabaseTestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -187,6 +200,13 @@ declare module '@tanstack/react-router' {
       path: '/aquifer-intelligence'
       fullPath: '/aquifer-intelligence'
       preLoaderRoute: typeof AquiferIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/command-centre': {
@@ -224,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResearchObservatoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scenario-simulator': {
       id: '/scenario-simulator'
       path: '/scenario-simulator'
@@ -245,28 +272,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StressIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/supabase-test': {
-      id: '/supabase-test'
-      path: '/supabase-test'
-      fullPath: '/supabase-test'
-      preLoaderRoute: typeof SupabaseTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AquiferIntelligenceRoute: AquiferIntelligenceRoute,
+  AssistantRoute: AssistantRoute,
   CommandCentreRoute: CommandCentreRoute,
   ExtractionOptimiserRoute: ExtractionOptimiserRoute,
   ForecastLabRoute: ForecastLabRoute,
   LoginRoute: LoginRoute,
   ResearchObservatoryRoute: ResearchObservatoryRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ScenarioSimulatorRoute: ScenarioSimulatorRoute,
   SignupRoute: SignupRoute,
   StressIntelligenceRoute: StressIntelligenceRoute,
-  SupabaseTestRoute: SupabaseTestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

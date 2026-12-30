@@ -31,16 +31,15 @@ export function AccountMenu({
   children: ReactNode;
   onSettings: () => void;
 }) {
-  const { user, displayName } = useAuth();
   const signOut = useSignOut();
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
-          <span className="block truncate">{displayName}</span>
+          <span className="block truncate">Workspace account</span>
           <span className="block truncate text-xs font-normal text-muted-foreground">
-            {user?.email}
+            Signed in on this device
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

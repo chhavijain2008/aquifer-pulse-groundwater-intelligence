@@ -40,7 +40,10 @@ export function SettingsDialog({
         {/* Mounted only while open, so drafts always start from the saved values. */}
         <PreferencesForm />
         {user ? (
-          <AccountForms />
+          <section>
+            <h3 className="settings-group">Account</h3>
+            <AccountForms />
+          </section>
         ) : (
           <p className="settings-demo-note">
             <Link to="/login" onClick={() => onOpenChange(false)} className="underline">
@@ -79,6 +82,7 @@ function PreferencesForm() {
 
   return (
     <div>
+      <h3 className="settings-group">Display</h3>
       <div className="settings-list">
         <div className="setting-row">
           <div className="setting-copy">
@@ -102,6 +106,9 @@ function PreferencesForm() {
             aria-label="Compact metric cards"
           />
         </div>
+      </div>
+      <h3 className="settings-group">Analysis defaults</h3>
+      <div className="settings-list">
         <SelectRow
           label="Default station"
           value={draft.defaultStation}

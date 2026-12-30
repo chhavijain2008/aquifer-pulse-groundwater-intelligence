@@ -10,7 +10,7 @@ describe("global search", () => {
   it("finds pages by name and by topic", () => {
     expect(searchPages("forecast lab").map((p) => p.to)).toEqual(["/forecast-lab"]);
     expect(searchPages("allocation").map((p) => p.to)).toEqual(["/extraction-optimiser"]);
-    expect(searchPages("")).toHaveLength(7);
+    expect(searchPages("")).toHaveLength(8);
     expect(searchPages("zzzz")).toEqual([]);
   });
 

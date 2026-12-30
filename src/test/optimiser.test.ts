@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, compareStrategies, optimise } from "@/lib/aquifer/optimiser";
-import { levelFor } from "@/lib/aquifer/risk";
+import { calculateObservedStress, levelFor } from "@/lib/aquifer/risk";
 
 const demand = { domestic: 100, agricultural: 600, industrial: 100 };
 
@@ -29,10 +29,34 @@ describe("extraction optimiser", () => {
     expect(r.allocation.agricultural).toBeCloseTo(270);
   });
 
+  it("rejects invalid budgets, demands and settings", () => {
+    expect(() => optimise(demand, -1, DEFAULT_SETTINGS)).toThrow(/budget/i);
+    expect(() => optimise({ ...demand, domestic: Number.NaN }, 100, DEFAULT_SETTINGS)).toThrow(/domestic demand/i);
+    expect(() => optimise(demand, 100, { ...DEFAULT_SETTINGS, fairnessFloor: 1.2 })).toThrow(/fairness floor/i);
+  });
   it("flags unrestricted pumping as over budget", () => {
     const u = compareStrategies(demand, 400, DEFAULT_SETTINGS).find((s) => s.id === "unrestricted");
     expect(u?.compliant).toBe(false);
     expect(u?.overshoot).toBeCloseTo(400);
+  });
+});
+
+describe("observed stress calculation", () => {
+  it("returns a bounded transparent score from supplied observed indicators", () => {
+    const result = calculateObservedStress({
+      extractionStagePct: 120,
+      depthTrendMPerYear: 2,
+      currentDepthM: 20,
+      criticalDepthM: 20,
+      rainfallDeficitPct: 30,
+    });
+    expect(result.score).toBe(100);
+    expect(result.level).toBe("Critical");
+    expect(result.basis).toMatch(/not an official/i);
+  });
+  it("rejects impossible or non-finite inputs", () => {
+    expect(() => calculateObservedStress({ extractionStagePct: 120, depthTrendMPerYear: 1, currentDepthM: 10, criticalDepthM: 0, rainfallDeficitPct: 20 })).toThrow(/criticalDepthM/i);
+    expect(() => calculateObservedStress({ extractionStagePct: Number.NaN, depthTrendMPerYear: 1, currentDepthM: 10, criticalDepthM: 20, rainfallDeficitPct: 20 })).toThrow(/finite/i);
   });
 });
 

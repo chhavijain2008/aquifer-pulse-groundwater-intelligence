@@ -68,11 +68,23 @@ begin
       on public.resource_assessments(region_id, assessment_year);
   end if;
   if to_regclass('public.forecast_runs') is not null
-     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='forecast_runs' and column_name='region_id')
-     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='forecast_runs' and column_name='generated_at') then
-    create index if not exists forecast_runs_region_generated_idx
-      on public.forecast_runs(region_id, generated_at desc);
-  end if;
+   and exists (
+     select 1
+     from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'forecast_runs'
+       and column_name = 'region_id'
+   )
+   and exists (
+     select 1
+     from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'forecast_runs'
+       and column_name = 'created_at'
+   ) then
+  create index if not exists monitoring_forecast_runs_region_created_idx
+    on public.forecast_runs(region_id, created_at desc);
+end if;
   if to_regclass('public.forecast_points') is not null
      and exists (select 1 from information_schema.columns where table_schema='public' and table_name='forecast_points' and column_name='forecast_run_id') then
     create index if not exists forecast_points_run_idx

@@ -36,6 +36,7 @@ import {
   persistStressAssessment,
 } from "@/lib/aquifer/intelligence-repository";
 import { assessRisk } from "@/lib/aquifer/risk";
+import { loadObservedMeasurementsForRegion, forecastObservedTrend, type ObservedForecastResult } from "@/lib/aquifer/observed-forecast";
 import {
   Select,
   SelectContent,
@@ -75,22 +76,43 @@ function ForecastLab() {
     void navigate({ search: { station: id }, replace: true, resetScroll: false });
   const modelId: ModelId = modelChoice ?? preferences.defaultModel;
   const horizon = horizonChoice ?? preferences.defaultHorizon;
+  const [forecastSource, setForecastSource] = useState<"auto" | "demo" | "observed">("auto");
+  const [observedResult, setObservedResult] = useState<ObservedForecastResult | null>(null);
+  const [observedStatus, setObservedStatus] = useState("Auto mode checks stored observations first.");
   const [save, setSave] = useState<{
     state: "idle" | "saving" | "saved" | "error";
     message?: string;
   }>({ state: "idle" });
 
+  // Forecast figures can round differently on the server, so print them after mount only.
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => setIsClient(true), []);
+
   const region = REGIONS.find((r) => r.id === regionId)!;
   const series = getSeries(regionId);
   const ev = evaluate(regionId, modelId);
-  const fc = forecast(regionId, modelId, horizon, BASELINE_DRIVERS);
+  const syntheticForecast = forecast(regionId, modelId, horizon, BASELINE_DRIVERS);
+  useEffect(() => {
+    let active = true;
+    if (forecastSource === "demo") { setObservedResult(null); setObservedStatus("Synthetic demo series selected."); return; }
+    setObservedResult(null); setObservedStatus("Loading observed groundwater measurements…");
+    void fetchRegions().then(async (dbRegions) => {
+      const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
+      if (!dbRegion) throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
+      const measurements = await loadObservedMeasurementsForRegion(dbRegion.id);
+      const result = forecastObservedTrend(measurements, horizon);
+      if (active) { setObservedResult(result); setObservedStatus(`${result.observedMonths} observed months loaded; ${result.missingMonths} missing month(s).`); }
+    }).catch((error) => { if (active) setObservedStatus(error instanceof Error ? error.message : "Observed data could not be loaded."); });
+    return () => { active = false; };
+  }, [forecastSource, region.name, region.state, horizon]);
+  const activeSource: "demo" | "observed" = forecastSource === "observed" || (forecastSource === "auto" && observedResult !== null) ? "observed" : "demo";
+  const fc = activeSource === "observed" ? (observedResult?.points ?? []) : syntheticForecast;
 
   // history (last 60 months) + forecast with the selected model's intervals
   const n = series.dates.length;
-  const hist = series.dates.slice(-60).map((d, i) => ({
-    date: d,
-    actual: series.depth[n - 60 + i] ?? 0,
-  }));
+  const hist = activeSource === "observed"
+    ? (observedResult?.monthlyHistory.slice(-60).map((v) => ({ date: v.date, actual: v.depth })) ?? [])
+    : series.dates.slice(-60).map((d, i) => ({ date: d, actual: series.depth[n - 60 + i] ?? 0 }));
   const chart = [
     ...hist,
     ...fc.map((p) => ({
@@ -129,7 +151,7 @@ function ForecastLab() {
       const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
       if (!dbRegion)
         throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
-      const provenance = "synthetic" as const;
+      const provenance = activeSource === "observed" ? "observed" as const : "synthetic" as const;
       const runId = await persistForecastRun({
         regionId: dbRegion.id,
         modelId,
@@ -140,6 +162,10 @@ function ForecastLab() {
         provenance,
       });
       savedRun = runId;
+      if (activeSource === "observed") {
+        const message = `Saved observed-data forecast run ${runId}. Evaluation/stress outputs were not attached because their current engines use the synthetic demo series.`;
+        setSave({ state: "saved", message }); toast.success(message); return;
+      }
       await persistModelEvaluation({
         regionId: dbRegion.id,
         modelId,
@@ -173,7 +199,7 @@ function ForecastLab() {
       <PageHeader
         icon={Activity}
         title="Forecast Lab"
-        subtitle="Train, evaluate and compare the four forecasting models on the simulated station series. All metrics are computed on held-out months of the demo dataset — not real-world validation."
+        subtitle={activeSource === "observed" ? "Transparent trend forecast trained only on stored observed groundwater measurements." : "Train, evaluate and compare the four forecasting models on the simulated station series. All metrics are computed on held-out months of the demo dataset — not real-world validation."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={regionId} onValueChange={setRegionId}>
@@ -191,6 +217,8 @@ function ForecastLab() {
           </div>
         }
       />
+
+      {activeSource === "observed" ? <p className="rounded-lg border border-border/70 bg-card/60 p-3 text-xs text-muted-foreground">Observed mode uses stored source measurements for the chart and trend forecast. Model comparison, holdout evaluation and stress modules elsewhere on this screen still use the synthetic demo model series and are not presented as observed-data evaluation.</p> : null}
 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {save.message ? (
@@ -211,55 +239,26 @@ function ForecastLab() {
         <Button
           onClick={saveIntelligenceResults}
           size="sm"
-          disabled={status !== "signedIn" || save.state === "saving"}
+          disabled={status !== "signedIn" || save.state === "saving" || (activeSource === "observed" && (!observedResult || observedResult.points.length === 0))}
         >
           {save.state === "saving" ? "Saving…" : "Save forecast, evaluation & stress to Supabase"}
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard
-          label="One-step MAE"
-          value={m.mae.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="held-out test months"
-        />
-        <StatCard
-          label="One-step RMSE"
-          value={m.rmse.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="held-out test months"
-        />
-        <StatCard
-          label="90% coverage"
-          value={`${Math.round(m.coverage * 100)}%`}
-          icon={Activity}
-          hint="conformal interval"
-        />
-        <StatCard
-          label="24-mo recur. MAE"
-          value={m.recMae.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="recursive trajectory"
-        />
-        <StatCard
-          label="24-mo recur. RMSE"
-          value={m.recRmse.toFixed(2)}
-          unit="m"
-          icon={Activity}
-          hint="recursive trajectory"
-        />
-        <StatCard label="Train months" value={ev.nTrain} icon={Activity} hint="of 204 total" />
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/70 bg-card/60 p-3">
+        <label className="text-xs font-medium" htmlFor="forecast-source">Forecast source</label>
+        <Select value={forecastSource} onValueChange={(v) => setForecastSource(v as "demo" | "observed")}>
+          <SelectTrigger id="forecast-source" className="w-48"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="auto">Auto: prefer observations</SelectItem><SelectItem value="demo">Synthetic demo</SelectItem><SelectItem value="observed">Stored observations</SelectItem></SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground" role="status">{observedStatus}</span>
       </div>
 
       <Section
         title="Forecast vs history"
-        description={`${region.name}, ${region.state} — solid: observed (simulated); dashed: ${horizon}-month forecast with 90% prediction interval`}
+        description={`${region.name}, ${region.state} — ${activeSource === "observed" ? "solid: stored observed measurements; dashed: observed-data trend forecast" : "solid: synthetic demo history; dashed: synthetic demo forecast"}`}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Select value={modelId} onValueChange={(v) => setModelId(v as ModelId)}>
               <SelectTrigger className="w-56">
                 <SelectValue />
@@ -302,28 +301,24 @@ function ForecastLab() {
                 <ReTooltip
                   contentStyle={tooltipStyle}
                   formatter={(v: unknown, name: string) => [
-                    v == null ? "—" : `${Number(v).toFixed(1)} m`,
+                    v == null
+                      ? "—"
+                      : Array.isArray(v)
+                        ? `${v.map((x) => Number(x).toFixed(1)).join(" – ")} m`
+                        : `${Number(v).toFixed(1)} m`,
                     name,
                   ]}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   isAnimationActive={false}
-                  dataKey="lo"
-                  name="90% lower"
+                  dataKey={(d: { lo?: number; hi?: number }) =>
+                    d.lo === undefined ? null : [d.lo, d.hi]
+                  }
+                  name="90% interval"
                   stroke="none"
                   fill={MODEL_COLORS[modelId]}
-                  fillOpacity={0.12}
-                  connectNulls
-                />
-                <Area
-                  isAnimationActive={false}
-                  dataKey="hi"
-                  name="90% upper"
-                  stroke="none"
-                  fill={MODEL_COLORS[modelId]}
-                  fillOpacity={0.12}
-                  connectNulls
+                  fillOpacity={0.18}
                 />
                 <Area
                   isAnimationActive={false}
@@ -355,6 +350,80 @@ function ForecastLab() {
         </div>
       </Section>
 
+      <Section
+        title="Risk projection timeline"
+        description={`Central forecast against the ${region.criticalDepth} m demo critical depth, with the same calendar month in the latest observed year for comparison`}
+      >
+        <ol className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {(isClient ? fc : [])
+            .filter((_, i) => (i + 1) % 6 === 0)
+            .map((point, i) => {
+              const months = (i + 1) * 6;
+              const lastYear = series.depth[n - 12 + ((months - 1) % 12)] ?? 0;
+              const beyond = point.mean >= region.criticalDepth;
+              return (
+                <li
+                  key={point.date}
+                  className={`rounded-xl border border-t-4 border-border bg-background p-3 ${beyond ? "border-t-stress-critical" : "border-t-stress-low"}`}
+                >
+                  <span className="text-[11px] font-semibold text-muted-foreground">
+                    +{months} months · {point.date}
+                  </span>
+                  <span className="mt-1 block text-xl font-bold tabular-nums">
+                    {point.mean.toFixed(1)} m
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    {point.mean - lastYear >= 0 ? "+" : ""}
+                    {(point.mean - lastYear).toFixed(1)} m vs same month observed
+                  </span>
+                  <span className="mt-1 block text-[11px] font-semibold">
+                    {beyond ? "Beyond critical depth" : "Within critical depth"}
+                  </span>
+                </li>
+              );
+            })}
+        </ol>
+      </Section>
+
+      <h2 className="pt-2 text-sm font-bold">Model skill on held-out months</h2>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <StatCard
+          label="One-step MAE"
+          value={m.mae.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="held-out test months"
+        />
+        <StatCard
+          label="One-step RMSE"
+          value={m.rmse.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="held-out test months"
+        />
+        <StatCard
+          label="90% coverage"
+          value={`${Math.round(m.coverage * 100)}%`}
+          icon={Activity}
+          hint="conformal interval"
+        />
+        <StatCard
+          label="24-mo recur. MAE"
+          value={m.recMae.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="recursive trajectory"
+        />
+        <StatCard
+          label="24-mo recur. RMSE"
+          value={m.recRmse.toFixed(2)}
+          unit="m"
+          icon={Activity}
+          hint="recursive trajectory"
+        />
+        <StatCard label="Train months" value={ev.nTrain} icon={Activity} hint="of 204 total" />
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-2">
         <Section
           title="Held-out test months"
@@ -375,28 +444,24 @@ function ForecastLab() {
                   <ReTooltip
                     contentStyle={tooltipStyle}
                     formatter={(v: unknown, name: string) => [
-                      v == null ? "—" : `${Number(v).toFixed(1)} m`,
+                      v == null
+                        ? "—"
+                        : Array.isArray(v)
+                          ? `${v.map((x) => Number(x).toFixed(1)).join(" – ")} m`
+                          : `${Number(v).toFixed(1)} m`,
                       name,
                     ]}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Area
                     isAnimationActive={false}
-                    dataKey="lo"
-                    name="90% lower"
+                    dataKey={(d: { lo?: number; hi?: number }) =>
+                      d.lo === undefined ? null : [d.lo, d.hi]
+                    }
+                    name="90% interval"
                     stroke="none"
                     fill={MODEL_COLORS[modelId]}
-                    fillOpacity={0.12}
-                    connectNulls
-                  />
-                  <Area
-                    isAnimationActive={false}
-                    dataKey="hi"
-                    name="90% upper"
-                    stroke="none"
-                    fill={MODEL_COLORS[modelId]}
-                    fillOpacity={0.12}
-                    connectNulls
+                    fillOpacity={0.18}
                   />
                   <Area
                     isAnimationActive={false}

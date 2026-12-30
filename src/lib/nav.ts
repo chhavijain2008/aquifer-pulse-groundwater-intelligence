@@ -3,6 +3,7 @@ import {
   Droplets,
   FlaskConical,
   Map as MapIcon,
+  MessageCircle,
   Radio,
   SlidersHorizontal,
   Waves,
@@ -16,6 +17,7 @@ export const NAV = [
   { to: "/scenario-simulator", label: "Scenario Simulator", icon: SlidersHorizontal },
   { to: "/extraction-optimiser", label: "Extraction Optimiser", icon: Droplets },
   { to: "/research-observatory", label: "Research Observatory", icon: FlaskConical },
+  { to: "/assistant", label: "AI Assistant", icon: MessageCircle },
 ] as const;
 
 export type DashboardPath = (typeof NAV)[number]["to"];

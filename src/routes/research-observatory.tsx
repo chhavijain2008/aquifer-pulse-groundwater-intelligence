@@ -26,6 +26,7 @@ import { REGIONS, getSeries, N_YEARS } from "@/lib/aquifer/data";
 import { MODEL_COLOR } from "@/lib/research-colors";
 import { toSimulatorRegions } from "@/lib/aquifer/simulator-regions";
 import { Button } from "@/components/ui/button";
+import { CsvImportPanel } from "@/components/shell/csv-import-panel";
 import {
   Select,
   SelectContent,
@@ -266,6 +267,45 @@ function ResearchObservatory() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
+            <Section title="Research findings" description="Computed from the held-out evaluation">
+              <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-relaxed marker:text-primary">
+                <li>
+                  {best.name} has the lowest network-mean one-step RMSE ({best.rmse.toFixed(2)} m).
+                </li>
+                <li>
+                  Its 90% prediction interval covers {Math.round(best.coverage * 100)}% of held-out
+                  months.
+                </li>
+                <li>
+                  Recursive MAE for that model is {best.recMae.toFixed(2)} m, compared with a
+                  one-step MAE of {best.mae.toFixed(2)} m.
+                </li>
+                {stationRows[0] ? (
+                  <li>
+                    Hardest station to predict: {stationRows[0].region.name} (best-model RMSE{" "}
+                    {stationRows[0].rmse.toFixed(2)} m).
+                  </li>
+                ) : null}
+              </ul>
+            </Section>
+            <Section title="Dataset and observations" description="What the evaluation runs on">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                {[
+                  ["Origin", "Synthetic, generated in the browser"],
+                  ["Station series", `${REGIONS.length} stations`],
+                  ["Total station-months", totalMonths.toLocaleString("en-IN")],
+                  ["Monthly variables", "Depth, rainfall, pumping draft"],
+                ].map(([term, value]) => (
+                  <div key={term} className="border-b border-border pb-2">
+                    <dt className="text-muted-foreground">{term}</dt>
+                    <dd className="mt-0.5 font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Section>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-2">
             <Section
               title="Model comparison (network mean)"
               description="Mean metric across all 28 stations, computed per station"
@@ -370,7 +410,7 @@ function ResearchObservatory() {
                         interval={3}
                       />
 
-                      <YAxis tick={{ fontSize: 10 }} width={34} unit=" m" />
+                      <YAxis tick={{ fontSize: 10 }} width={46} unit=" m" />
 
                       <ReTooltip
                         contentStyle={tooltipStyle}
@@ -483,6 +523,8 @@ function ResearchObservatory() {
           </Reveal>
         </>
       )}
+
+      <CsvImportPanel />
 
       <SimulatedNote>
         All models, metrics and intervals here are computed from the synthetic demo dataset. Nothing
