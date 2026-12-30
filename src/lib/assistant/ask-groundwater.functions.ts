@@ -239,6 +239,18 @@ export const askGroundwaterAssistant = createServerFn({ method: "POST" })
       }
       const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
       answer = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim();
+      const { GoogleGenAI } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey: geminiKey });
+      const response = await ai.models.generateContent({
+        model: process.env["GEMINI_MODEL"] || DEFAULT_MODEL,
+        contents,
+        config: {
+          systemInstruction: `${SYSTEM}\n\nDATA:\n${JSON.stringify(context)}`,
+          maxOutputTokens: 2048,
+          abortSignal: AbortSignal.timeout(45_000),
+        },
+      });
+      answer = response.text?.trim();
     } catch (error) {
       console.error("Gemini request failed", error);
       const status = (error as { status?: number }).status;
