@@ -16,7 +16,7 @@ const inputSchema = z.object({
     .max(12),
 });
 
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_MODEL = "gemini-2.5-flash-lite";
 const PAGE = 1000;
 const MAX_OBSERVATIONS = 20_000;
 const REQUESTS_PER_MINUTE = 8;
@@ -220,6 +220,25 @@ export const askGroundwaterAssistant = createServerFn({ method: "POST" })
 
     let answer: string | undefined;
     try {
+      const model = process.env["GEMINI_MODEL"] || DEFAULT_MODEL;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `${SYSTEM}\n\nDATA:\n${JSON.stringify(context)}` }] },
+          contents,
+          generationConfig: { maxOutputTokens: 2048 },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        console.error("Gemini API returned an error", response.status, details.slice(0, 1000));
+        throw Object.assign(new Error("Gemini request failed."), { status: response.status });
+      }
+      const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      answer = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim();
       const { GoogleGenAI } = await import("@google/genai");
       const ai = new GoogleGenAI({ apiKey: geminiKey });
       const response = await ai.models.generateContent({

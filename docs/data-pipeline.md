@@ -86,3 +86,21 @@ or ingesting data.
 6. Import verified source records using a trusted import process.
 7. Run the app's tests and build; test database writes against a non-production
    Supabase project first.
+
+## CSV upload UI
+
+The Research Observatory upload panel parses the selected CSV locally, validates
+required headers and row values, previews the first eight records, and blocks
+submission when row errors exist. It submits observed records through the existing
+trusted server ingestion endpoint, preserving the source agency and original file
+name. The database insert is insert-only (no upsert); a duplicate or constraint
+violation fails the request rather than overwriting an existing record. Review the
+Supabase error and resolve duplicates before retrying. Imports are capped at 5,000
+rows by the server and 5 MB by the UI.
+
+## Gemini
+
+The assistant uses Gemini's `generateContent` REST endpoint from a server function;
+no Gemini SDK dependency is required. `GEMINI_API_KEY` and `GEMINI_MODEL` are
+server-only variables. The default model is `gemini-2.5-flash-lite`. Never expose
+the key through a `VITE_` variable or commit it to source control.

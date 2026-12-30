@@ -38,8 +38,14 @@ npm run dev
 See [`docs/data-pipeline.md`](docs/data-pipeline.md) for the provenance contract,
 expected source-file fields, setup steps and schema compatibility requirements.
 Run [`supabase/inspect_schema.sql`](supabase/inspect_schema.sql) in the Supabase
-SQL editor before reviewing/applying the additive migration in
-[`supabase/migrations/`](supabase/migrations/).
+SQL editor before reviewing/applying the additive migrations in
+[`supabase/migrations/`](supabase/migrations/). Apply
+`202612260001_add_data_provenance.sql` before
+`202612260002_permissions_and_atomic_forecasts.sql`, and only after confirming
+the existing domain tables/columns and taking a database backup. Then run
+[`supabase/verify_backend_contract.sql`](supabase/verify_backend_contract.sql).
+These checks must be executed against your own Supabase project; local inspection
+does not verify the deployed schema or RLS policies.
 
 The existing in-browser simulator remains synthetic. The Forecast Lab's
 "Save forecast, evaluation & stress to Supabase" action persists its outputs
@@ -64,3 +70,41 @@ Sign-in uses Supabase Auth with the anon (publishable) key only.
 The route guard runs in the browser and is not a data security boundary; row level security and the server functions enforce access to data.
 
 Preferences are saved in the browser for guests and in the user's Auth metadata when signed in, so no database migration is needed.
+
+## Gemini assistant configuration
+
+The groundwater assistant calls the Gemini REST API from a TanStack Start server function.
+Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` on the server runtime only; do not
+use a `VITE_` prefix. The default model is `gemini-2.5-flash-lite`. The key is sent
+in the server-side `x-goog-api-key` request header and is never included in browser
+configuration. The assistant also needs server-side Supabase credentials and the
+`AQUIFER_INGESTION_USER_IDS` allowlist described above.
+
+## CSV source ingestion
+
+Research Observatory includes a CSV preview/import panel for monitoring wells,
+groundwater observations, climate observations and resource assessments. Choose the
+record type, provide the real source agency, select a CSV, review the preview and
+row-level validation errors, then confirm. Imports are limited to 5 MB and 5,000
+records. Only valid source records can be imported; duplicate/constraint failures
+are reported by Supabase and existing records are not updated. The signed-in user
+must be included in the server-side `AQUIFER_INGESTION_USER_IDS` allowlist.
+
+## Backend setup and verification
+
+1. Copy `.env.example` to `.env` and configure the browser-safe `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` values. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AQUIFER_INGESTION_USER_IDS`, and `GEMINI_API_KEY` as server-only environment variables. Never expose the service-role or Gemini key with a `VITE_` prefix.
+2. Apply the SQL migrations in `supabase/migrations` in filename order. The migrations are additive and expect the existing Aquifer Pulse domain tables; they are not a replacement for the original database schema.
+3. Review existing duplicates before applying `202612300001_prevent_duplicate_source_rows.sql`. It preserves existing rows and creates each unique index only when that table has no duplicate natural keys.
+4. Add the UUIDs of trusted ingestion/forecast users to `AQUIFER_INGESTION_USER_IDS`. Keep this list small; service-role operations are restricted to these users.
+5. Run `npm ci`, `npm test`, `npm run lint`, and `npm run build` locally. Configure valid Supabase and Gemini credentials before performing live integration checks.
+
+### Data import keys
+
+- `monitoring_wells`: `well_code`, `region_id`, `latitude`, `longitude` (optional: `well_name`, `aquifer`).
+- `groundwater_observations`: `well_id`, `observation_date`, `depth_m_bgl` (optional: `measurement_method`).
+- `climate_observations`: `region_id`, `observation_date`, and at least one of `rainfall_mm`, `temperature_avg_c`, `temperature_min_c`, `temperature_max_c`, `humidity_pct`.
+- `resource_assessments`: `region_id`, `assessment_year` (optional resource/extraction values and `official_category`).
+
+Imports are validated before writes. Duplicate natural keys within a file are rejected; database unique indexes provide a concurrency-safe duplicate guard when the migration can create them. Existing duplicate rows are not automatically deleted or merged.
+
+See `docs/backend-operations.md` for the setup checklist, test coverage, and live-verification tasks.

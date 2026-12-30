@@ -84,10 +84,71 @@ export function validateCsvColumns(kind: CsvImportKind, headers: string[]) {
   if (missing.length) throw new Error(`Missing required CSV columns: ${missing.join(", ")}.`);
 }
 
+export interface CsvRowIssue { row: number; message: string }
+
+/** Row-level preflight used by the upload preview; no database writes occur here. */
+export function validateCsvRows(kind: CsvImportKind, csv: CsvPreview): CsvRowIssue[] {
+  validateCsvColumns(kind, csv.headers);
+  const issues: CsvRowIssue[] = [];
+  const requiredText = kind === "monitoring_wells" ? ["well_code", "region_id"]
+    : kind === "groundwater_observations" ? ["well_id"] : ["region_id"];
+  csv.rows.forEach((row, index) => {
+    const line = index + 2;
+    for (const field of requiredText) if (!row[field]?.trim()) issues.push({ row: line, message: `${field} is required.` });
+    const numericFields: string[] = kind === "monitoring_wells" ? ["latitude", "longitude"]
+      : kind === "groundwater_observations" ? ["depth_m_bgl"]
+      : kind === "resource_assessments" ? ["assessment_year"]
+      : ["rainfall_mm", "temperature_avg_c", "temperature_min_c", "temperature_max_c", "humidity_pct"];
+    for (const field of numericFields) {
+      const value = row[field] ?? "";
+      const required = kind === "monitoring_wells" || kind === "groundwater_observations" || kind === "resource_assessments";
+      if (!value.trim() && !required) continue;
+      const n = Number(value);
+      if (!value.trim() || !Number.isFinite(n)) issues.push({ row: line, message: `${field} must be numeric.` });
+      else if ((field === "depth_m_bgl" || field === "rainfall_mm" || field === "humidity_pct" || field.endsWith("_mcm")) && n < 0) issues.push({ row: line, message: `${field} cannot be negative.` });
+      else if (field === "latitude" && (n < -90 || n > 90)) issues.push({ row: line, message: "latitude must be between -90 and 90." });
+      else if (field === "longitude" && (n < -180 || n > 180)) issues.push({ row: line, message: "longitude must be between -180 and 180." });
+      else if (field === "humidity_pct" && n > 100) issues.push({ row: line, message: "humidity_pct must be between 0 and 100." });
+      else if (field === "assessment_year" && (!Number.isInteger(n) || n < 1900)) issues.push({ row: line, message: "assessment_year must be an integer of at least 1900." });
+    }
+    if (["groundwater_observations", "climate_observations"].includes(kind)) {
+      const value = row["observation_date"] ?? "";
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+      if (!valid) issues.push({ row: line, message: "observation_date must be a real date in YYYY-MM-DD format." });
+    }
+    if (kind === "climate_observations" && !["rainfall_mm", "temperature_avg_c", "temperature_min_c", "temperature_max_c", "humidity_pct"].some((f) => row[f]?.trim())) issues.push({ row: line, message: "At least one climate value is required." });
+    if (kind === "climate_observations") {
+      const min = row["temperature_min_c"]?.trim();
+      const max = row["temperature_max_c"]?.trim();
+      if (min && max && Number(min) > Number(max)) issues.push({ row: line, message: "temperature_min_c cannot exceed temperature_max_c." });
+    }
+    if (kind === "resource_assessments") {
+      const pct = row["extraction_stage_pct"]?.trim();
+      if (pct && (Number(pct) < 0 || Number(pct) > 100)) issues.push({ row: line, message: "extraction_stage_pct must be between 0 and 100." });
+    }
+  });
+  // Detect duplicate natural keys inside a file before any database write.
+  const seen = new Map<string, number>();
+  csv.rows.forEach((row, index) => {
+    const key = kind === "monitoring_wells" ? `${row["region_id"]}:${row["well_code"]}`.toLowerCase()
+  : kind === "groundwater_observations" ? `${row["well_id"]}:${row["observation_date"]}`.toLowerCase()
+  : kind === "climate_observations" ? `${row["region_id"]}:${row["observation_date"]}`.toLowerCase()
+  : `${row["region_id"]}:${row["assessment_year"]}:${row["assessment_unit"] ?? ""}`.toLowerCase();
+    const previous = seen.get(key);
+    if (previous !== undefined) issues.push({ row: index + 2, message: `Duplicate record key; first appears on row ${previous}.` });
+    else seen.set(key, index + 2);
+  });
+  return issues;
+}
+
 /** Validates the complete file before invoking insert-only ingestion functions. */
 export async function importCsv(kind: CsvImportKind, text: string, provenance: ProvenanceMetadata) {
   const csv = parseCsv(text);
-  validateCsvColumns(kind, csv.headers);
+  const issues = validateCsvRows(kind, csv);
+  if (issues.length) {
+    const preview = issues.slice(0, 12).map((issue) => `row ${issue.row}: ${issue.message}`).join("; ");
+    throw new Error(`CSV validation failed (${issues.length} issue(s)): ${preview}${issues.length > 12 ? "; additional issues omitted" : ""}`);
+  }
   const rows = csv.rows;
   switch (kind) {
     case "monitoring_wells":
