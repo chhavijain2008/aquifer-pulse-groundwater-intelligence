@@ -1,9 +1,16 @@
+
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 type SerializableJson =
-  string | number | boolean | null | SerializableJson[] | { [key: string]: SerializableJson };
+  | string
+  | number
+  | boolean
+  | null
+  | SerializableJson[]
+  | { [key: string]: SerializableJson };
+
 const token = z.string().min(1).max(8000);
 const id = z.string().min(1).max(100);
 const text = z.string().max(500).nullish();
@@ -25,7 +32,6 @@ const provenance = {
   provenance_notes: text,
 };
 
-// strictObject rejects unknown columns, so a caller cannot set fields the app never sends.
 const ROW_SCHEMAS = {
   monitoring_wells: z.strictObject({
     ...provenance,
@@ -38,6 +44,7 @@ const ROW_SCHEMAS = {
     aquifer: text,
     metadata: json.optional(),
   }),
+
   groundwater_observations: z.strictObject({
     ...provenance,
     well_id: id,
@@ -46,6 +53,7 @@ const ROW_SCHEMAS = {
     measurement_method: text,
     parameters: json.optional(),
   }),
+
   climate_observations: z.strictObject({
     ...provenance,
     region_id: id,
@@ -57,6 +65,7 @@ const ROW_SCHEMAS = {
     humidity_pct: positive.max(100).nullish(),
     parameters: json.optional(),
   }),
+
   resource_assessments: z.strictObject({
     ...provenance,
     region_id: id,
@@ -72,6 +81,10 @@ const ROW_SCHEMAS = {
 
 type IngestionTable = keyof typeof ROW_SCHEMAS;
 
+const INGESTION_TABLES = Object.keys(
+  ROW_SCHEMAS,
+) as [IngestionTable, ...IngestionTable[]];
+
 const point = z.strictObject({
   forecast_date: isoDate,
   predicted_depth: num,
@@ -82,6 +95,7 @@ const point = z.strictObject({
 
 const intelligenceSchema = z.strictObject({
   accessToken: token,
+
   run: z.strictObject({
     region_id: id,
     model_id: id,
@@ -91,7 +105,9 @@ const intelligenceSchema = z.strictObject({
     model_version: id,
     data_origin: origin,
   }),
+
   points: z.array(point).min(1).max(120),
+
   evaluation: z.strictObject({
     evaluated_at: z.iso.datetime(),
     mae: positive,
@@ -105,6 +121,7 @@ const intelligenceSchema = z.strictObject({
     quality_flag: text,
     metadata: json,
   }),
+
   stress: z.strictObject({
     assessment_date: isoDate,
     stress_score: num,
@@ -116,63 +133,127 @@ const intelligenceSchema = z.strictObject({
   }),
 });
 
-function parse<T>(schema: z.ZodType<T>, value: unknown, label = "request"): T {
+function parse<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  label = "request",
+): T {
   const result = schema.safeParse(value);
+
   if (result.success) return result.data;
+
   const issue = result.error.issues[0];
-  throw new Error(`Invalid ${label}: ${issue?.path.join(".") || "value"}: ${issue?.message}`);
+
+  throw new Error(
+    `Invalid ${label}: ${issue?.path.join(".") || "value"}: ${issue?.message}`,
+  );
 }
 
 /** The full database error stays in the server log; the browser gets a short, safe message. */
-function databaseError(action: string, error: { code?: string; message: string }): Error {
+function databaseError(
+  action: string,
+  error: { code?: string; message: string },
+): Error {
   console.error(`${action} failed`, error);
+
   const reason =
     error.code === "23505"
       ? "A matching record already exists."
       : error.code === "23503"
         ? "A referenced region or well does not exist."
         : "Please try again. Details are in the server log.";
+
   return new Error(`${action} failed. ${reason}`);
 }
 
-/** Verifies the user's JWT and the server-side allowlist, then returns a service-role client. */
+/** Verifies the user's JWT and server-side allowlist, then returns a service-role client. */
 async function trustedClient(accessToken: string) {
-  const url = process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"];
-  const anonKey = process.env["SUPABASE_ANON_KEY"] ?? process.env["VITE_SUPABASE_ANON_KEY"];
+  const url =
+    process.env["SUPABASE_URL"] ??
+    process.env["VITE_SUPABASE_URL"];
+
+  const anonKey =
+    process.env["SUPABASE_ANON_KEY"] ??
+    process.env["VITE_SUPABASE_ANON_KEY"];
+
   const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  const allowedUsers = (process.env["AQUIFER_INGESTION_USER_IDS"] ?? "")
+
+  const allowedUsers = (
+    process.env["AQUIFER_INGESTION_USER_IDS"] ?? ""
+  )
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
-  if (!url || !anonKey || !serviceKey)
+
+  if (!url || !anonKey || !serviceKey) {
     throw new Error(
       "Server Supabase configuration is incomplete. Set SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server.",
     );
-  if (!allowedUsers.length)
+  }
+
+  if (!allowedUsers.length) {
     throw new Error(
       "Restricted data access is disabled until AQUIFER_INGESTION_USER_IDS is configured on the server.",
     );
-  const options = { auth: { persistSession: false, autoRefreshToken: false } };
-  const { data, error } = await createClient(url, anonKey, options).auth.getUser(accessToken);
-  if (error || !data.user) throw new Error("A valid signed-in Supabase user is required.");
-  if (!allowedUsers.includes(data.user.id))
-    throw new Error("This account is not authorized to access restricted groundwater data.");
+  }
+
+  const options = {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  };
+
+  const authClient = createClient(url, anonKey, options);
+  const { data, error } =
+    await authClient.auth.getUser(accessToken);
+
+  if (error || !data.user) {
+    throw new Error(
+      "A valid signed-in Supabase user is required.",
+    );
+  }
+
+  if (!allowedUsers.includes(data.user.id)) {
+    throw new Error(
+      "This account is not authorized to access restricted groundwater data.",
+    );
+  }
+
   return createClient(url, serviceKey, options);
 }
 
 /** Saves the run, its points, the evaluation and the stress row in one transaction. */
-export const persistIntelligenceServer = createServerFn({ method: "POST" })
-  .validator((data: z.input<typeof intelligenceSchema>) => parse(intelligenceSchema, data))
+export const persistIntelligenceServer = createServerFn({
+  method: "POST",
+})
+  .validator(
+    (data: z.input<typeof intelligenceSchema>) =>
+      parse(intelligenceSchema, data),
+  )
   .handler(async ({ data }) => {
     const admin = await trustedClient(data.accessToken);
-    const { data: runId, error } = await admin.rpc("persist_intelligence_atomic", {
-      p_run: data.run,
-      p_points: data.points,
-      p_evaluation: data.evaluation,
-      p_stress: data.stress,
-    });
-    if (error) throw databaseError("Saving the forecast", error);
-    if (!runId) throw new Error("Forecast persistence returned no run ID.");
+
+    const { data: runId, error } = await admin.rpc(
+      "persist_intelligence_atomic",
+      {
+        p_run: data.run,
+        p_points: data.points,
+        p_evaluation: data.evaluation,
+        p_stress: data.stress,
+      },
+    );
+
+    if (error) {
+      throw databaseError("Saving the forecast", error);
+    }
+
+    if (!runId) {
+      throw new Error(
+        "Forecast persistence returned no run ID.",
+      );
+    }
+
     return String(runId);
   });
 
@@ -182,48 +263,97 @@ type IngestionRequest = {
   rows: Array<Record<string, unknown>>;
 };
 
-function parseIngestion(data: IngestionRequest): IngestionRequest {
+function parseIngestion(
+  data: IngestionRequest,
+): IngestionRequest {
   const request = parse(
     z.strictObject({
       accessToken: token,
-      table: z.enum(Object.keys(ROW_SCHEMAS) as [IngestionTable, ...IngestionTable[]]),
+      table: z.enum(INGESTION_TABLES),
       rows: z.array(json).min(1).max(5000),
     }),
     data,
   );
+
   request.rows.forEach((row, i) => {
-    const checked = parse<Record<string, unknown>>(ROW_SCHEMAS[request.table], row, `row ${i + 1}`);
-    if (checked["data_origin"] !== "synthetic" && !String(checked["source_agency"] ?? "").trim())
-      throw new Error(`Invalid row ${i + 1}: source_agency is required.`);
+    const checked = parse<Record<string, unknown>>(
+      ROW_SCHEMAS[request.table],
+      row,
+      `row ${i + 1}`,
+    );
+
+    if (
+      checked["data_origin"] !== "synthetic" &&
+      !String(checked["source_agency"] ?? "").trim()
+    ) {
+      throw new Error(
+        `Invalid row ${i + 1}: source_agency is required.`,
+      );
+    }
   });
+
   return request;
 }
 
-export const insertIngestionRowsServer = createServerFn({ method: "POST" })
+export const insertIngestionRowsServer = createServerFn({
+  method: "POST",
+})
   .validator(parseIngestion)
   .handler(async ({ data }) => {
     const admin = await trustedClient(data.accessToken);
+
+    if (!INGESTION_TABLES.includes(data.table)) {
+      throw new Error("Unsupported ingestion table.");
+    }
+
+    if (!data.rows.length || data.rows.length > 5000) {
+      throw new Error(
+        "An import must contain between 1 and 5,000 rows.",
+      );
+    }
+
     const { data: inserted, error } = await admin
       .from(data.table)
       // Omitted columns take their database default instead of NULL.
       .insert(data.rows, { defaultToNull: false })
       .select();
-    if (error) throw databaseError(`Importing ${data.table}`, error);
-    return { inserted: inserted?.length ?? 0 };
+
+    if (error) {
+      throw databaseError(`Importing ${data.table}`, error);
+    }
+
+    return {
+      inserted: inserted?.length ?? 0,
+    };
   });
 
 const READABLE_TABLE_COLUMNS = {
   monitoring_wells: ["region_id", "well_code"],
-  groundwater_observations: ["well_id", "observation_date"],
-  climate_observations: ["region_id", "observation_date"],
-  resource_assessments: ["region_id", "assessment_year"],
+  groundwater_observations: [
+    "well_id",
+    "observation_date",
+  ],
+  climate_observations: [
+    "region_id",
+    "observation_date",
+  ],
+  resource_assessments: [
+    "region_id",
+    "assessment_year",
+  ],
   forecast_runs: ["region_id", "created_at"],
   model_evaluations: ["region_id", "evaluated_at"],
-  stress_assessments: ["region_id", "assessment_date"],
+  stress_assessments: [
+    "region_id",
+    "assessment_date",
+  ],
 } as const;
 
 type ReadableTable = keyof typeof READABLE_TABLE_COLUMNS;
-export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
+
+export const fetchRestrictedRowsServer = createServerFn({
+  method: "POST",
+})
   .validator(
     (data: {
       accessToken: string;
@@ -239,7 +369,12 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
       parse(
         z.strictObject({
           accessToken: token,
-          table: z.enum(Object.keys(READABLE_TABLE_COLUMNS) as [ReadableTable, ...ReadableTable[]]),
+          table: z.enum(
+            Object.keys(READABLE_TABLE_COLUMNS) as [
+              ReadableTable,
+              ...ReadableTable[],
+            ],
+          ),
           filterColumn: z.string().optional(),
           filterValue: z.string().max(100).optional(),
           orderColumn: z.string(),
@@ -251,29 +386,84 @@ export const fetchRestrictedRowsServer = createServerFn({ method: "POST" })
         data,
       ),
   )
-  .handler(async ({ data }): Promise<Array<Record<string, SerializableJson>>> => {
-    const allowedColumns = READABLE_TABLE_COLUMNS[data.table] as readonly string[];
-    if (!allowedColumns.includes(data.orderColumn))
-      throw new Error("Unsupported history sort column.");
-    if (
-      data.filterColumn &&
-      (!allowedColumns.includes(data.filterColumn) || data.filterValue === undefined)
-    )
-      throw new Error("Unsupported history filter.");
-    if (data.table === "forecast_runs" && data.includeForecastPoints !== true)
-      throw new Error("Forecast history must include its saved points.");
-    const admin = await trustedClient(data.accessToken);
-    const selection = data.table === "forecast_runs" ? "*, forecast_points(*)" : "*";
-    let query = admin.from(data.table).select(selection);
-    if (data.filterColumn && data.filterValue !== undefined)
-      query = query.eq(data.filterColumn, data.filterValue);
-    const limit = Math.min(Math.max(data.limit ?? 100, 1), 500);
-    const offset = Math.max(Math.trunc(data.offset ?? 0), 0);
-    // The id tie-breaker keeps pages stable when several rows share a date.
-    const { data: rows, error } = await query
-      .order(data.orderColumn, { ascending: data.ascending ?? false })
-      .order("id", { ascending: true })
-      .range(offset, offset + limit - 1);
-    if (error) throw databaseError(`Reading ${data.table}`, error);
-    return (rows ?? []) as unknown as Array<Record<string, SerializableJson>>;
-  });
+  .handler(
+    async ({ data }): Promise<
+      Array<Record<string, SerializableJson>>
+    > => {
+      const allowedColumns =
+        READABLE_TABLE_COLUMNS[data.table] as readonly string[];
+
+      if (!allowedColumns.includes(data.orderColumn)) {
+        throw new Error(
+          "Unsupported history sort column.",
+        );
+      }
+
+      if (
+        data.filterColumn &&
+        (!allowedColumns.includes(data.filterColumn) ||
+          data.filterValue === undefined)
+      ) {
+        throw new Error("Unsupported history filter.");
+      }
+
+      if (
+        data.table === "forecast_runs" &&
+        data.includeForecastPoints !== true
+      ) {
+        throw new Error(
+          "Forecast history must include its saved points.",
+        );
+      }
+
+      const admin = await trustedClient(data.accessToken);
+
+      const selection =
+        data.table === "forecast_runs"
+          ? "*, forecast_points(*)"
+          : "*";
+
+      let query = admin
+        .from(data.table)
+        .select(selection);
+
+      if (
+        data.filterColumn &&
+        data.filterValue !== undefined
+      ) {
+        query = query.eq(
+          data.filterColumn,
+          data.filterValue,
+        );
+      }
+
+      const limit = Math.min(
+        Math.max(data.limit ?? 100, 1),
+        500,
+      );
+
+      const offset = Math.max(
+        Math.trunc(data.offset ?? 0),
+        0,
+      );
+
+      // The id tie-breaker keeps pages stable when several rows share a date.
+      const { data: rows, error } = await query
+        .order(data.orderColumn, {
+          ascending: data.ascending ?? false,
+        })
+        .order("id", { ascending: true })
+        .range(offset, offset + limit - 1);
+
+      if (error) {
+        throw databaseError(
+          `Reading ${data.table}`,
+          error,
+        );
+      }
+
+      return (rows ?? []) as unknown as Array<
+        Record<string, SerializableJson>
+      >;
+    },
+  );

@@ -2,13 +2,14 @@
 // Rule order: domestic guarantee first, then the fairness floor for the other
 // sectors, then the remaining budget by priority. With linear benefits and box
 // constraints this greedy fill is the exact optimum of the allocation problem.
+
 import { SECTORS, type Sector } from "./data";
 
 export type Allocation = Record<Sector, number>;
 
 export interface OptimiserSettings {
-  domesticGuarantee: number; // share of domestic demand reserved first, 0..1
-  fairnessFloor: number; // minimum share of demand for agriculture and industry, 0..1
+  domesticGuarantee: number;
+  fairnessFloor: number;
   secondPriority: "agricultural" | "industrial";
 }
 
@@ -30,10 +31,14 @@ export interface StrategyResult {
   compliant: boolean;
   overshoot: number;
   domesticSatisfaction: number;
-  fairnessIndex: number; // Jain index over sector satisfaction ratios
+  fairnessIndex: number;
 }
 
-const zero = (): Allocation => ({ domestic: 0, agricultural: 0, industrial: 0 });
+const zero = (): Allocation => ({
+  domestic: 0,
+  agricultural: 0,
+  industrial: 0,
+});
 
 function summarise(
   id: StrategyResult["id"],
@@ -47,14 +52,17 @@ function summarise(
   let total = 0;
   let totalUnmet = 0;
   const ratios: number[] = [];
+
   for (const s of SECTORS) {
     unmet[s] = Math.max(0, demand[s] - allocation[s]);
     total += allocation[s];
     totalUnmet += unmet[s];
     ratios.push(demand[s] > 0 ? allocation[s] / demand[s] : 1);
   }
+
   const sum = ratios.reduce((a, b) => a + b, 0);
   const sumSq = ratios.reduce((a, b) => a + b * b, 0);
+
   return {
     id,
     name,
@@ -66,8 +74,10 @@ function summarise(
     budget,
     compliant: total <= budget + 1e-6,
     overshoot: Math.max(0, total - budget),
-    domesticSatisfaction: demand.domestic > 0 ? allocation.domestic / demand.domestic : 1,
-    fairnessIndex: sumSq > 0 ? (sum * sum) / (ratios.length * sumSq) : 1,
+    domesticSatisfaction:
+      demand.domestic > 0 ? allocation.domestic / demand.domestic : 1,
+    fairnessIndex:
+      sumSq > 0 ? (sum * sum) / (ratios.length * sumSq) : 1,
   };
 }
 
@@ -78,22 +88,42 @@ export function optimise(
 ): StrategyResult {
   const alloc = zero();
   let left = Math.max(0, budget);
+
   const give = (s: Sector, amount: number) => {
-    const x = Math.max(0, Math.min(amount, left, demand[s] - alloc[s]));
+    const x = Math.max(
+      0,
+      Math.min(amount, left, demand[s] - alloc[s]),
+    );
+
     alloc[s] += x;
     left -= x;
   };
+
   give("domestic", demand.domestic * settings.domesticGuarantee);
+
   const others: Sector[] =
     settings.secondPriority === "agricultural"
       ? ["agricultural", "industrial"]
       : ["industrial", "agricultural"];
-  const floors = others.map((s) => demand[s] * settings.fairnessFloor);
+
+  const floors = others.map(
+    (s) => demand[s] * settings.fairnessFloor,
+  );
+
   const floorSum = floors.reduce((a, b) => a + b, 0);
-  const scale = floorSum > left && floorSum > 0 ? left / floorSum : 1;
-  others.forEach((s, i) => give(s, (floors[i] ?? 0) * scale));
+  const scale =
+    floorSum > left && floorSum > 0 ? left / floorSum : 1;
+
+  others.forEach((s, i) => {
+    give(s, (floors[i] ?? 0) * scale);
+  });
+
   give("domestic", demand.domestic);
-  for (const s of others) give(s, demand[s]);
+
+  for (const s of others) {
+    give(s, demand[s]);
+  }
+
   return summarise(
     "optimised",
     "Aquifer Pulse optimiser",
@@ -104,11 +134,24 @@ export function optimise(
   );
 }
 
-export function proportional(demand: Allocation, budget: number): StrategyResult {
-  const totalDemand = SECTORS.reduce((a, s) => a + demand[s], 0);
-  const share = totalDemand > 0 ? Math.min(1, budget / totalDemand) : 0;
+export function proportional(
+  demand: Allocation,
+  budget: number,
+): StrategyResult {
+  const totalDemand = SECTORS.reduce(
+    (a, s) => a + demand[s],
+    0,
+  );
+
+  const share =
+    totalDemand > 0 ? Math.min(1, budget / totalDemand) : 0;
+
   const alloc = zero();
-  for (const s of SECTORS) alloc[s] = demand[s] * share;
+
+  for (const s of SECTORS) {
+    alloc[s] = demand[s] * share;
+  }
+
   return summarise(
     "proportional",
     "Proportional cut",
@@ -119,7 +162,10 @@ export function proportional(demand: Allocation, budget: number): StrategyResult
   );
 }
 
-export function unrestricted(demand: Allocation, budget: number): StrategyResult {
+export function unrestricted(
+  demand: Allocation,
+  budget: number,
+): StrategyResult {
   return summarise(
     "unrestricted",
     "Unrestricted pumping",

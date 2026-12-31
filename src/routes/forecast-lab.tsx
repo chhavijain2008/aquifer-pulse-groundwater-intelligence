@@ -122,13 +122,22 @@ function ForecastLab() {
 
   useEffect(() => setSave({ state: "idle" }), [regionId, modelId, horizon]);
 
+
   async function saveIntelligenceResults() {
     setSave({ state: "saving" });
+
     try {
       const dbRegions = await fetchRegions();
-      const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
-      if (!dbRegion)
-        throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
+      const dbRegion = dbRegions.find(
+        (r) => r.name === region.name && r.state === region.state
+      );
+
+      if (!dbRegion) {
+        throw new Error(
+          `No matching Supabase region found for ${region.name}, ${region.state}.`
+        );
+      }
+
       const runId = await persistIntelligence({
         regionId: dbRegion.id,
         modelId,
@@ -136,15 +145,25 @@ function ForecastLab() {
         horizonMonths: horizon,
         points: fc,
         evaluation: ev,
-        assessment: assessRisk(regionId, modelId, horizon, BASELINE_DRIVERS),
+        assessment: assessRisk(
+          regionId,
+          modelId,
+          horizon,
+          BASELINE_DRIVERS
+        ),
         provenance: "synthetic",
       });
+
       const message = `Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`;
+
       setSave({ state: "saved", message });
       toast.success(message);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not persist intelligence results.";
+        error instanceof Error
+          ? error.message
+          : "Could not persist intelligence results.";
+
       setSave({ state: "error", message });
       toast.error(message);
     }
