@@ -2,6 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 
 type Msg = { role: "user" | "assistant"; text: string };
 
+const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+
+const PROMPT = `You are a groundwater assistant. Reply in simple language.
+Use only the SIMULATED demo snapshot below for numbers. These are not official observations. Say so, and never invent values.
+28 stations; average depth 31.0 m below ground, 0.96 m deeper than a year earlier.
+Risk bands: 11 Critical, 5 High, 4 Moderate, 8 Low. 21 stations declining faster than 0.5 m/year. 13 over-extracting.
+Highest risk scores: Kolar (Karnataka) 100; Mehsana (Gujarat) 93.7, trend 2.51 m/year; Bengaluru 88.6; Agra 88.4; Ludhiana 85, depth 35.0 m.
+Karnataka has the highest mean state risk score, 94.3.
+Year-by-year history is not available to you.`;
+
 export const askGroundwaterAssistant = createServerFn({ method: "POST" })
   .inputValidator((d: { accessToken: string; messages: Msg[] }) => d)
   .handler(async ({ data }) => {
@@ -20,34 +30,37 @@ export const askGroundwaterAssistant = createServerFn({ method: "POST" })
     });
     if (!auth.ok) throw new Error("Please sign in again.");
 
-    const res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: "You are a groundwater assistant. Explain in simple language. You have no access to the project database, so never invent station values or trends. Say so if asked.",
-            }],
-          },
-          contents: data.messages.map((m) => ({
-            role: m.role === "assistant" ? "model" : "user",
-            parts: [{ text: m.text }],
-          })),
-        }),
-      },
-    );
+    let problem = "";
+    for (const model of MODELS) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: PROMPT }] },
+            contents: data.messages.map((m) => ({
+              role: m.role === "assistant" ? "model" : "user",
+              parts: [{ text: m.text }],
+            })),
+          }),
+        },
+      );
 
-    if (!res.ok) {
-      console.error("Gemini error", res.status, await res.text());
-      throw new Error(`Gemini request failed (${res.status}).`);
+      const json = await res.json();
+      if (res.ok) {
+        const answer: string =
+          json.candidates?.[0]?.content?.parts
+            ?.map((p: { text?: string }) => p.text ?? "")
+            .join("") ?? "";
+        if (answer) {
+          return { answer, basis: "Based on a fixed snapshot of simulated demo data." };
+        }
+      }
+      problem = `${model}: ${res.status} ${json.error?.message ?? "empty answer"}`;
+      console.error(problem);
     }
 
-    const json = await res.json();
-    const answer: string =
-      json.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-    if (!answer) throw new Error("No answer from Gemini.");
-
-    return { answer, basis: "General AI answer; project data was not used." };
+    throw new Error(problem);
   });
