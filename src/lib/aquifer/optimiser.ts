@@ -76,19 +76,8 @@ export function optimise(
   budget: number,
   settings: OptimiserSettings,
 ): StrategyResult {
-  for (const sector of SECTORS) {
-    const value = demand[sector];
-    if (!Number.isFinite(value) || value < 0) throw new Error(`${sector} demand must be a finite non-negative number.`);
-  }
-  if (!Number.isFinite(budget) || budget < 0) throw new Error("Annual budget must be a finite non-negative number.");
-  if (!Number.isFinite(settings.domesticGuarantee) || settings.domesticGuarantee < 0 || settings.domesticGuarantee > 1)
-    throw new Error("Domestic guarantee must be between 0 and 1.");
-  if (!Number.isFinite(settings.fairnessFloor) || settings.fairnessFloor < 0 || settings.fairnessFloor > 1)
-    throw new Error("Fairness floor must be between 0 and 1.");
-  if (settings.secondPriority !== "agricultural" && settings.secondPriority !== "industrial")
-    throw new Error("Second priority must be agricultural or industrial.");
-  let left = budget;
   const alloc = zero();
+  let left = Math.max(0, budget);
   const give = (s: Sector, amount: number) => {
     const x = Math.max(0, Math.min(amount, left, demand[s] - alloc[s]));
     alloc[s] += x;
@@ -116,8 +105,6 @@ export function optimise(
 }
 
 export function proportional(demand: Allocation, budget: number): StrategyResult {
-  for (const sector of SECTORS) if (!Number.isFinite(demand[sector]) || demand[sector] < 0) throw new Error(`${sector} demand must be a finite non-negative number.`);
-  if (!Number.isFinite(budget) || budget < 0) throw new Error("Annual budget must be a finite non-negative number.");
   const totalDemand = SECTORS.reduce((a, s) => a + demand[s], 0);
   const share = totalDemand > 0 ? Math.min(1, budget / totalDemand) : 0;
   const alloc = zero();
@@ -133,8 +120,6 @@ export function proportional(demand: Allocation, budget: number): StrategyResult
 }
 
 export function unrestricted(demand: Allocation, budget: number): StrategyResult {
-  for (const sector of SECTORS) if (!Number.isFinite(demand[sector]) || demand[sector] < 0) throw new Error(`${sector} demand must be a finite non-negative number.`);
-  if (!Number.isFinite(budget) || budget < 0) throw new Error("Annual budget must be a finite non-negative number.");
   return summarise(
     "unrestricted",
     "Unrestricted pumping",

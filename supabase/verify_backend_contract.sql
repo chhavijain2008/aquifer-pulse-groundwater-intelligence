@@ -50,3 +50,7 @@ order by 1, 2, 3;
 -- 5. The forecast function is missing (apply migration 202612260002).
 select 'persist_forecast_run_atomic' as missing_function
 where to_regprocedure('public.persist_forecast_run_atomic(jsonb,jsonb)') is null;
+
+-- 6. The combined save function is missing (apply migration 202612310003).
+select 'persist_intelligence_atomic' as missing_function
+where to_regprocedure('public.persist_intelligence_atomic(jsonb,jsonb,jsonb,jsonb)') is null;

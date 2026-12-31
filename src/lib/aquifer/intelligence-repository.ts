@@ -1,24 +1,24 @@
-import { fetchRestrictedRowsServer, persistForecastRunServer } from "./persist-forecast.server";
+import { fetchRestrictedRowsServer, persistIntelligenceServer } from "./persist-forecast.server";
 import { provenanceColumns } from "./provenance";
-import { insertRows, requireAccessToken } from "./source-pipeline";
+import { requireAccessToken } from "./source-pipeline";
 import type { ForecastPoint, ModelId, Evaluation } from "./models";
 import type { RiskAssessment } from "./risk";
 
-export interface ForecastRunInput {
+export interface IntelligenceInput {
   regionId: string;
   modelId: ModelId;
   modelVersion: string;
-  /** Not stored: persist_forecast_run_atomic leaves timestamps to the database. */
-  issueDate?: string;
   horizonMonths: number;
   rainFactor?: number;
   draftFactor?: number;
   points: ForecastPoint[];
+  evaluation: Evaluation;
+  assessment: RiskAssessment;
   provenance: "synthetic" | "observed" | "derived";
 }
 
-/** Saves a run and its points in one server-side transaction. */
-export async function persistForecastRun(input: ForecastRunInput): Promise<string> {
+/** Saves everything together: if any part fails, nothing is stored and a retry is safe. */
+export async function persistIntelligence(input: IntelligenceInput): Promise<string> {
   if (
     !input.regionId ||
     !input.points.length ||
@@ -28,7 +28,11 @@ export async function persistForecastRun(input: ForecastRunInput): Promise<strin
     throw new Error("A region, forecast points and positive forecast horizon are required.");
   }
   const accessToken = await requireAccessToken();
-  return persistForecastRunServer({
+  const m = input.evaluation.metrics;
+  const a = input.assessment;
+  const { source_agency, quality_flag } = provenanceColumns({ provenance: input.provenance });
+  const now = new Date().toISOString();
+  return persistIntelligenceServer({
     data: {
       accessToken,
       run: {
@@ -47,6 +51,36 @@ export async function persistForecastRun(input: ForecastRunInput): Promise<strin
         upper_bound: p.band[1],
         standard_deviation: p.sd,
       })),
+      evaluation: {
+        evaluated_at: now,
+        mae: m.mae,
+        rmse: m.rmse,
+        coverage: m.coverage,
+        recursive_mae: m.recMae,
+        recursive_rmse: m.recRmse,
+        recursive_coverage: m.recCoverage,
+        training_samples: input.evaluation.nTrain,
+        source_agency,
+        quality_flag,
+        metadata: { interval_quantile: 0.9, calibration_half_width: input.evaluation.q },
+      },
+      stress: {
+        assessment_date: now.slice(0, 10),
+        stress_score: a.score,
+        stress_category: a.level,
+        contributing_indicators: JSON.parse(JSON.stringify(a.components)),
+        source_agency,
+        quality_flag,
+        metadata: {
+          probability: a.probability,
+          current_depth_m: a.currentDepth,
+          forecast_peak_depth_m: a.peakDepth,
+          critical_depth_m: a.criticalDepth,
+          trend_m_per_year: a.trendPerYear,
+          rainfall_anomaly: a.rainAnomaly,
+          methodology: "existing-project-composite-v1",
+        },
+      },
     },
   });
 }
@@ -73,68 +107,6 @@ async function fetchHistory(
 
 export async function fetchForecastRuns(regionId: string, limit = 20) {
   return fetchHistory("forecast_runs", regionId, "created_at", limit);
-}
-
-export async function persistModelEvaluation(args: {
-  regionId: string;
-  modelId: ModelId;
-  modelVersion: string;
-  evaluation: Evaluation;
-  evaluatedAt?: string;
-  dataOrigin: "synthetic" | "observed" | "derived";
-  metadata?: Record<string, unknown>;
-}) {
-  const m = args.evaluation.metrics;
-  return insertRows("model_evaluations", [
-    {
-      region_id: args.regionId,
-      model_id: args.modelId,
-      model_version: args.modelVersion,
-      evaluated_at: args.evaluatedAt ?? new Date().toISOString(),
-      mae: m.mae,
-      rmse: m.rmse,
-      coverage: m.coverage,
-      recursive_mae: m.recMae,
-      recursive_rmse: m.recRmse,
-      recursive_coverage: m.recCoverage,
-      training_samples: args.evaluation.nTrain,
-      ...provenanceColumns({ provenance: args.dataOrigin }),
-      metadata: {
-        ...(args.metadata ?? {}),
-        interval_quantile: 0.9,
-        calibration_half_width: args.evaluation.q,
-      },
-    },
-  ]);
-}
-
-export async function persistStressAssessment(args: {
-  regionId: string;
-  assessment: RiskAssessment;
-  assessedAt?: string;
-  provenance: "synthetic" | "observed" | "derived";
-  metadata?: Record<string, unknown>;
-}) {
-  return insertRows("stress_assessments", [
-    {
-      region_id: args.regionId,
-      assessment_date: (args.assessedAt ?? new Date().toISOString()).slice(0, 10),
-      stress_score: args.assessment.score,
-      stress_category: args.assessment.level,
-      contributing_indicators: args.assessment.components,
-      ...provenanceColumns({ provenance: args.provenance }),
-      metadata: {
-        probability: args.assessment.probability,
-        current_depth_m: args.assessment.currentDepth,
-        forecast_peak_depth_m: args.assessment.peakDepth,
-        critical_depth_m: args.assessment.criticalDepth,
-        trend_m_per_year: args.assessment.trendPerYear,
-        rainfall_anomaly: args.assessment.rainAnomaly,
-        methodology: "existing-project-composite-v1",
-        ...(args.metadata ?? {}),
-      },
-    },
-  ]);
 }
 
 export async function fetchModelEvaluations(regionId: string, limit = 50) {

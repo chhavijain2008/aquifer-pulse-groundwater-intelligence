@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useEffect, useMemo, useState } from "react";
+import { DataUpload } from "@/components/shell/data-upload";
 import { fetchRegions, type SupabaseRegion } from "@/lib/aquifer/regions-repository";
 import { FlaskConical, Database, Timer, Trophy } from "lucide-react";
 import {
@@ -26,7 +27,6 @@ import { REGIONS, getSeries, N_YEARS } from "@/lib/aquifer/data";
 import { MODEL_COLOR } from "@/lib/research-colors";
 import { toSimulatorRegions } from "@/lib/aquifer/simulator-regions";
 import { Button } from "@/components/ui/button";
-import { CsvImportPanel } from "@/components/shell/csv-import-panel";
 import {
   Select,
   SelectContent,
@@ -524,12 +524,12 @@ function ResearchObservatory() {
         </>
       )}
 
-      <CsvImportPanel />
-
       <SimulatedNote>
         All models, metrics and intervals here are computed from the synthetic demo dataset. Nothing
         on this screen constitutes real-world validation or official results.
       </SimulatedNote>
+
+      <DataUpload />
     </div>
   );
 }
