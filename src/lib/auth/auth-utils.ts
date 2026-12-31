@@ -23,6 +23,8 @@ export function authErrorMessage(error: unknown): string {
     return "An account with this email already exists.";
   if (code === "weak_password") return message || "Choose a stronger password.";
   if (code === "same_password") return "Choose a password different from your current one.";
+  if (code === "over_email_send_rate_limit")
+    return "Email sending limit reached. Please try again later, or continue to the demo workspace.";
   if (status === 429) return "Too many attempts. Wait a minute, then try again.";
   if (/failed to fetch|network/i.test(message))
     return "We could not reach the sign-in service. Check your connection and try again.";
