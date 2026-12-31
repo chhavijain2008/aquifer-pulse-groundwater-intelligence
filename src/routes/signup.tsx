@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Beaker, Eye, EyeOff, Waves } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Waves } from "lucide-react";
 import { toast } from "sonner";
 import { pageMeta } from "@/lib/page-meta";
 import BrandLogo from "@/components/BrandLogo";
@@ -8,6 +11,40 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from "@/lib/auth/auth-utils";
 import { setRememberDevice } from "@/lib/auth/session-storage";
 import { isSupabaseConfigured, SUPABASE_NOT_CONFIGURED, supabase } from "@/lib/supabase";
+
+// Server-only: creates an already-confirmed account, so no email is sent.
+// Demo only: anyone can sign up with any email address.
+const inputSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(72),
+});
+
+const createConfirmedAccount = createServerFn({ method: "POST" })
+  .validator((data: z.input<typeof inputSchema>) => inputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const url = process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey)
+      throw new Error("Sign-up is not configured. Set SUPABASE_SERVICE_ROLE_KEY on the server.");
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { error } = await admin.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { full_name: data.name },
+    });
+    if (error) {
+      console.error("Sign-up failed", error.code, error.message);
+      if (error.code === "email_exists" || error.code === "user_already_exists")
+        throw new Error("An account with this email already exists. Sign in instead.");
+      throw new Error(error.message);
+    }
+    return { ok: true };
+  });
 
 export const Route = createFileRoute("/signup")({
   head: () =>
@@ -21,9 +58,7 @@ export const Route = createFileRoute("/signup")({
 function SignupPage() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState("");
   const { status } = useAuth();
   const navigate = useNavigate();
 
@@ -34,7 +69,6 @@ function SignupPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
-    setNotice("");
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
@@ -48,37 +82,10 @@ function SignupPage() {
     setBusy(true);
     try {
       setRememberDevice(true);
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { full_name: name },
-          emailRedirectTo: `${window.location.origin}/login`,
-        },
-      });
-      if (signUpError) throw signUpError;
-      // No session means the project requires email confirmation first.
-      if (data.session) toast.success("Account created. Welcome to AQUIFER PULSE.");
-      else setPendingEmail(email);
-    } catch (failure) {
-      setError(authErrorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const resendConfirmation = async () => {
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      const { error: resendError } = await supabase.auth.resend({
-        type: "signup",
-        email: pendingEmail,
-        options: { emailRedirectTo: `${window.location.origin}/login` },
-      });
-      if (resendError) throw resendError;
-      setNotice("Confirmation email sent again.");
+      await createConfirmedAccount({ data: { name, email, password } });
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+      toast.success("Account created. Welcome to AQUIFER PULSE.");
     } catch (failure) {
       setError(authErrorMessage(failure));
     } finally {
@@ -153,106 +160,68 @@ function SignupPage() {
                 </div>
               </div>
             )}
-            {pendingEmail ? (
-              <div className="auth-form">
-                <p className="auth-success" role="status">
-                  Check your inbox. We sent a confirmation link to {pendingEmail}. If you already
-                  have an account, sign in instead.
-                </p>
-                {notice ? (
-                  <p className="auth-success" role="status">
-                    {notice}
-                  </p>
-                ) : null}
-                {error ? (
-                  <p className="auth-error" role="alert">
-                    {error}
-                  </p>
-                ) : null}
-                <button
-                  type="button"
-                  className="button-primary auth-submit"
-                  disabled={busy}
-                  onClick={resendConfirmation}
-                >
-                  {busy ? "Sending…" : "Resend confirmation email"} <ArrowRight />
-                </button>
-                <button
-                  type="button"
-                  className="auth-inline-link"
-                  onClick={() => {
-                    setPendingEmail("");
-                    setNotice("");
-                    setError("");
-                  }}
-                >
-                  Use a different email
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} method="post" className="auth-form">
-                <label htmlFor="signup-name">Full name</label>
+            <form onSubmit={handleSubmit} method="post" className="auth-form">
+              <label htmlFor="signup-name">Full name</label>
+              <input
+                id="signup-name"
+                name="name"
+                type="text"
+                placeholder="Your name"
+                autoComplete="name"
+                required
+                suppressHydrationWarning
+              />
+              <label htmlFor="signup-email">Email address</label>
+              <input
+                id="signup-email"
+                name="email"
+                type="email"
+                placeholder="you@organisation.org"
+                autoComplete="email"
+                required
+                suppressHydrationWarning
+              />
+              <label htmlFor="signup-password">Password</label>
+              <div className="password-field">
                 <input
-                  id="signup-name"
-                  name="name"
-                  type="text"
-                  placeholder="Your name"
-                  autoComplete="name"
-                  required
-                  suppressHydrationWarning
-                />
-                <label htmlFor="signup-email">Email address</label>
-                <input
-                  id="signup-email"
-                  name="email"
-                  type="email"
-                  placeholder="you@organisation.org"
-                  autoComplete="email"
-                  required
-                  suppressHydrationWarning
-                />
-                <label htmlFor="signup-password">Password</label>
-                <div className="password-field">
-                  <input
-                    id="signup-password"
-                    name="password"
-                    type={visible ? "text" : "password"}
-                    placeholder="At least 8 characters"
-                    autoComplete="new-password"
-                    minLength={8}
-                    required
-                    suppressHydrationWarning
-                  />
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    aria-label={visible ? "Hide password" : "Show password"}
-                    onClick={() => setVisible((value) => !value)}
-                  >
-                    {visible ? <EyeOff /> : <Eye />}
-                  </button>
-                </div>
-                <label htmlFor="confirm-password">Confirm password</label>
-                <input
-                  id="confirm-password"
-                  name="confirm-password"
+                  id="signup-password"
+                  name="password"
                   type={visible ? "text" : "password"}
-                  placeholder="Enter your password again"
+                  placeholder="At least 8 characters"
                   autoComplete="new-password"
                   minLength={8}
                   required
                   suppressHydrationWarning
                 />
-                {error ? (
-                  <p className="auth-error" role="alert">
-                    {error}
-                  </p>
-                ) : null}
-                <button type="submit" className="button-primary auth-submit" disabled={busy}>
-                  {busy ? "Creating account…" : "Create account"} <ArrowRight />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => setVisible((value) => !value)}
+                >
+                  {visible ? <EyeOff /> : <Eye />}
                 </button>
-              </form>
-            )}
+              </div>
+              <label htmlFor="confirm-password">Confirm password</label>
+              <input
+                id="confirm-password"
+                name="confirm-password"
+                type={visible ? "text" : "password"}
+                placeholder="Enter your password again"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                suppressHydrationWarning
+              />
+              {error ? (
+                <p className="auth-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <button type="submit" className="button-primary auth-submit" disabled={busy}>
+                {busy ? "Creating account…" : "Create account"} <ArrowRight />
+              </button>
+            </form>
             <p className="auth-switch">
               Already have an account? <Link to="/login">Sign in</Link>
             </p>
