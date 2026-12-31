@@ -30,11 +30,8 @@ import { MODELS, evaluate, forecast, type ModelId } from "@/lib/aquifer/models";
 import { REGIONS, getSeries } from "@/lib/aquifer/data";
 import { BASELINE_DRIVERS } from "@/lib/aquifer/app-data";
 import { fetchRegions } from "@/lib/aquifer/regions-repository";
-import {
-  persistForecastRun,
-  persistModelEvaluation,
-  persistStressAssessment,
-} from "@/lib/aquifer/intelligence-repository";
+import { persistIntelligence } from "@/lib/aquifer/intelligence-repository";
+import { ForecastHistory, ObservedForecast } from "@/components/shell/stored-data";
 import { assessRisk } from "@/lib/aquifer/risk";
 import {
   Select,
@@ -125,48 +122,48 @@ function ForecastLab() {
 
   useEffect(() => setSave({ state: "idle" }), [regionId, modelId, horizon]);
 
+
   async function saveIntelligenceResults() {
     setSave({ state: "saving" });
-    let savedRun = "";
+
     try {
       const dbRegions = await fetchRegions();
-      const dbRegion = dbRegions.find((r) => r.name === region.name && r.state === region.state);
-      if (!dbRegion)
-        throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
-      const provenance = "synthetic" as const;
-      const runId = await persistForecastRun({
+      const dbRegion = dbRegions.find(
+        (r) => r.name === region.name && r.state === region.state
+      );
+
+      if (!dbRegion) {
+        throw new Error(
+          `No matching Supabase region found for ${region.name}, ${region.state}.`
+        );
+      }
+
+      const runId = await persistIntelligence({
         regionId: dbRegion.id,
         modelId,
         modelVersion: "aquifer-pulse-browser-model-v1",
-        issueDate: new Date().toISOString(),
         horizonMonths: horizon,
         points: fc,
-        provenance,
-      });
-      savedRun = runId;
-      await persistModelEvaluation({
-        regionId: dbRegion.id,
-        modelId,
-        modelVersion: "aquifer-pulse-browser-model-v1",
         evaluation: ev,
-        dataOrigin: provenance,
+        assessment: assessRisk(
+          regionId,
+          modelId,
+          horizon,
+          BASELINE_DRIVERS
+        ),
+        provenance: "synthetic",
       });
-      const risk = assessRisk(regionId, modelId, horizon, BASELINE_DRIVERS);
-      await persistStressAssessment({
-        regionId: dbRegion.id,
-        assessment: risk,
-        provenance,
-      });
+
       const message = `Saved forecast run ${runId} and associated evaluation and stress assessment as synthetic demo outputs.`;
+
       setSave({ state: "saved", message });
       toast.success(message);
     } catch (error) {
-      const reason =
-        error instanceof Error ? error.message : "Could not persist intelligence results.";
-      // The three writes are separate, so say what did get through.
-      const message = savedRun
-        ? `Forecast run ${savedRun} was saved, but the rest failed: ${reason}`
-        : reason;
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not persist intelligence results.";
+
       setSave({ state: "error", message });
       toast.error(message);
     }
@@ -316,6 +313,22 @@ function ForecastLab() {
           </p>
         </div>
       </Section>
+
+      {status === "signedIn" ? (
+        <>
+          <ObservedForecast
+            key={`observed-${regionId}`}
+            name={region.name}
+            state={region.state}
+            horizon={horizon}
+          />
+          <ForecastHistory
+            key={`history-${regionId}-${save.state === "saved" ? save.message : ""}`}
+            name={region.name}
+            state={region.state}
+          />
+        </>
+      ) : null}
 
       <Section
         title="Risk projection timeline"

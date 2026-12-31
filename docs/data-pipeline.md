@@ -23,9 +23,9 @@ user's token and the `AQUIFER_INGESTION_USER_IDS` allowlist. The server needs
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and
 `AQUIFER_INGESTION_USER_IDS`.
 
-Neither migration creates the ten domain tables. Apply `202612260001` then
-`202612260002` after checking the remote schema and taking a backup. Neither
-creates RLS policies, so confirm the public reference tables have a read policy.
+No migration creates the ten domain tables. Apply `202612260001`, `202612260002`, then
+`202612310003` after checking the remote schema and taking a backup. The last
+one enables RLS and adds read policies for the two public reference tables.
 
 ## Ingestion interfaces
 
@@ -59,7 +59,7 @@ rainfall is millimetres; resource volumes are MCM/year.
 
 `src/lib/aquifer/intelligence-repository.ts` reuses the existing TypeScript
 forecast, evaluation and stress engines. Forecast runs and their points are saved
-in one transaction; the evaluation and stress rows are separate writes. It persists:
+together with the evaluation and stress rows in one transaction. It persists:
 - Forecast run metadata and forecast points (median plus lower/upper bounds).
 - MAE, RMSE, empirical coverage and existing recursive metrics.
 - Existing composite stress score, category and contributing indicators.

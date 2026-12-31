@@ -10,11 +10,11 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/aquifer/persist-forecast.server", () => ({
   insertIngestionRowsServer: server.insert,
   fetchRestrictedRowsServer: server.read,
-  persistForecastRunServer: server.persist,
+  persistIntelligenceServer: server.persist,
 }));
 
 import { importCsv } from "@/lib/aquifer/csv-ingestion";
-import { persistForecastRun } from "@/lib/aquifer/intelligence-repository";
+import { persistIntelligence } from "@/lib/aquifer/intelligence-repository";
 import { loadObservedMeasurementsForRegion } from "@/lib/aquifer/observed-forecast";
 
 beforeEach(() => vi.resetAllMocks());
@@ -61,13 +61,19 @@ describe("trusted ingestion contract", () => {
 describe("forecast persistence contract", () => {
   it("maps forecast points to the atomic function payload", async () => {
     server.persist.mockResolvedValue("run-1");
-    await persistForecastRun({
+    await persistIntelligence({
       regionId: "r1",
       modelId: "gbt",
       modelVersion: "v1",
       horizonMonths: 1,
       points: [{ date: "2026-01", mean: 10, band: [9, 11], sd: 0.6 }],
       provenance: "synthetic",
+      evaluation: {
+        metrics: { mae: 1, rmse: 1, coverage: 0.9, recMae: 1, recRmse: 1, recCoverage: 0.9 },
+        nTrain: 10,
+        q: 1,
+      } as never,
+      assessment: { score: 40, level: "Moderate", components: [] } as never,
     });
     expect(server.persist.mock.calls[0]?.[0].data.points).toEqual([
       {

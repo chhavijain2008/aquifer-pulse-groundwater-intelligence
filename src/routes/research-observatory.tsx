@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageMeta } from "@/lib/page-meta";
 import { useEffect, useMemo, useState } from "react";
+import { DataUpload } from "@/components/shell/data-upload";
 import { fetchRegions, type SupabaseRegion } from "@/lib/aquifer/regions-repository";
 import { FlaskConical, Database, Timer, Trophy } from "lucide-react";
 import {
@@ -527,6 +528,8 @@ function ResearchObservatory() {
         All models, metrics and intervals here are computed from the synthetic demo dataset. Nothing
         on this screen constitutes real-world validation or official results.
       </SimulatedNote>
+
+      <DataUpload />
     </div>
   );
 }
