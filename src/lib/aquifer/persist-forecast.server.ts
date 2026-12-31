@@ -181,6 +181,16 @@ type IngestionRequest = {
   table: IngestionTable;
   rows: Array<Record<string, unknown>>;
 };
+const INGESTION_TABLES = [
+  "monitoring_wells",
+  "groundwater_observations",
+  "climate_observations",
+  "resource_assessments",
+  "model_evaluations",
+  "stress_assessments",
+] as const;
+
+type IngestionTable = (typeof INGESTION_TABLES)[number];
 
 function parseIngestion(data: IngestionRequest): IngestionRequest {
   const request = parse(
@@ -203,12 +213,56 @@ export const insertIngestionRowsServer = createServerFn({ method: "POST" })
   .validator(parseIngestion)
   .handler(async ({ data }) => {
     const admin = await trustedClient(data.accessToken);
+    const url = process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"];
+    const anonKey = process.env["SUPABASE_ANON_KEY"] ?? process.env["VITE_SUPABASE_ANON_KEY"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    const allowedUsers = (process.env["AQUIFER_INGESTION_USER_IDS"] ?? "")
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (!url || !anonKey || !serviceKey)
+      throw new Error("Server Supabase configuration is incomplete.");
+    if (!allowedUsers.length)
+      throw new Error(
+        "CSV/data ingestion is disabled until AQUIFER_INGESTION_USER_IDS is configured on the server.",
+      );
+    if (!INGESTION_TABLES.includes(data.table)) throw new Error("Unsupported ingestion table.");
+    if (!data.rows.length || data.rows.length > 5000)
+      throw new Error("An import must contain between 1 and 5,000 rows.");
+    for (const row of data.rows) {
+      if (
+        [
+          "monitoring_wells",
+          "groundwater_observations",
+          "climate_observations",
+          "resource_assessments",
+        ].includes(data.table) &&
+        (!row["source_agency"] ||
+          typeof row["source_agency"] !== "string" ||
+          !row["source_agency"].trim())
+      )
+        throw new Error("Every source row requires source_agency.");
+      if (!["synthetic", "observed", "derived"].includes(String(row["data_origin"])))
+        throw new Error("Every imported row requires a valid data_origin.");
+    }
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(data.accessToken);
+    if (authError || !authData.user)
+      throw new Error("A valid signed-in Supabase user is required.");
+    if (!allowedUsers.includes(authData.user.id))
+      throw new Error("This account is not authorized to ingest source data.");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const { data: inserted, error } = await admin
       .from(data.table)
       // Omitted columns take their database default instead of NULL.
       .insert(data.rows, { defaultToNull: false })
       .select();
     if (error) throw databaseError(`Importing ${data.table}`, error);
+    if (error) throw new Error(`Could not ingest ${data.table}: ${error.message}`);
     return { inserted: inserted?.length ?? 0 };
   });
 

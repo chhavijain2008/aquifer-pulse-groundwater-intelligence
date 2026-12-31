@@ -130,11 +130,20 @@ function ForecastLab() {
       if (!dbRegion)
         throw new Error(`No matching Supabase region found for ${region.name}, ${region.state}.`);
       const runId = await persistIntelligence({
+      const provenance = "synthetic" as const;
+      const runId = await persistForecastRun({
         regionId: dbRegion.id,
         modelId,
         modelVersion: "aquifer-pulse-browser-model-v1",
         horizonMonths: horizon,
         points: fc,
+        provenance,
+      });
+      savedRun = runId;
+      await persistModelEvaluation({
+        regionId: dbRegion.id,
+        modelId,
+        modelVersion: "aquifer-pulse-browser-model-v1",
         evaluation: ev,
         assessment: assessRisk(regionId, modelId, horizon, BASELINE_DRIVERS),
         provenance: "synthetic",
